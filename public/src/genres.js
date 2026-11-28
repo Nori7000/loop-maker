@@ -153,7 +153,7 @@ export const GENRES = [
     ),
     jacket: { image: 8, textColor: 0 },
     starter: {
-      drums: { kick: onoff('x... ..x. ..x. ....'), snare: onoff('.... x... .... x...'), hat: onoff('x.x. x.x. x.x. x.xx') },
+      drums: { kick: onoff('x... ..x. ..x. ....'), snare: onoff('.... x... .... x...'), hat: onoff('x.xx x.x. x.xx x.xx') },
       bass: nums('0... ..0. ..0. ....'), chords: onoff('x... .... .... ....'), melody: nums('.... 2... ..1. 0...'),
     },
   },
