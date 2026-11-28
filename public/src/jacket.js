@@ -6,6 +6,11 @@ export const JACKET_IMAGES = [
   { id: 'rainy-window', src: '/img/jackets/rainy-window.webp', alt: { ja: '雨の窓辺のランプ', en: 'Lamp by a rainy window' } },
   { id: 'misty-lake', src: '/img/jackets/misty-lake.webp', alt: { ja: '霧の湖と山', en: 'Misty lake and mountains' } },
   { id: 'neon-drive', src: '/img/jackets/neon-drive.webp', alt: { ja: 'ネオン街を走るオープンカー', en: 'Convertible driving through neon lights' } },
+  { id: 'purple-tunnel', src: '/img/jackets/purple-tunnel.webp', alt: { ja: '紫の光のトンネル', en: 'Tunnel of purple light' } },
+  { id: 'retro-palm', src: '/img/jackets/retro-palm.webp', alt: { ja: 'レトロな夕日とヤシの木', en: 'Retro sunset with palm trees' } },
+  { id: 'retro-sunglasses', src: '/img/jackets/retro-sunglasses.webp', alt: { ja: 'レトロな機械とサングラス', en: 'Sunglasses on a retro gadget' } },
+  { id: 'neon-triangle', src: '/img/jackets/neon-triangle.webp', alt: { ja: 'ネオンの三角形', en: 'Neon triangles in fog' } },
+  { id: 'glass-ring', src: '/img/jackets/glass-ring.webp', alt: { ja: '光るガラスのリング', en: 'Glowing glass ring' } },
 ];
 
 // Title color choices (the photo itself is never tinted).

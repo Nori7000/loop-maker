@@ -19,22 +19,22 @@ async function newPage(route) {
   return page;
 }
 
-test('5 photo jackets and 8 text colors are exported, and every image file is served', async () => {
+test('10 photo jackets and 8 text colors are exported, and every image file is served', async () => {
   const page = await newPage();
   const r = await page.evaluate(async () => {
     const m = await import('/src/jacket.js');
     const status = await Promise.all(m.JACKET_IMAGES.map((j) => fetch(j.src).then((x) => x.status)));
     return { n: m.JACKET_IMAGES.length, keys: Object.keys(m.JACKET_IMAGES[0]).sort(), c: m.TEXT_COLORS.length, status, tc: Object.keys(m.TEXT_COLORS[0]).sort() };
   });
-  assert.equal(r.n, 5);
+  assert.equal(r.n, 10);
   assert.deepEqual(r.keys, ['alt', 'id', 'src']);
   assert.equal(r.c, 8);
   assert.deepEqual(r.tc, ['fg', 'id']);
-  assert.deepEqual(r.status, [200, 200, 200, 200, 200]);
+  assert.deepEqual(r.status, Array(10).fill(200));
   await page.close();
 });
 
-test('after preloadJackets the 5 photos draw as 5 different, deterministic, fully opaque images', async () => {
+test('after preloadJackets the 10 photos draw as 10 different, deterministic, fully opaque images', async () => {
   const page = await newPage();
   const r = await page.evaluate(async () => {
     const { preloadJackets, drawJacket, JACKET_IMAGES } = await import('/src/jacket.js');
@@ -54,7 +54,7 @@ test('after preloadJackets the 5 photos draw as 5 different, deterministic, full
     }
     return { distinct: new Set(urls).size, same, opaque };
   });
-  assert.equal(r.distinct, 5);
+  assert.equal(r.distinct, 10);
   assert.equal(r.same, true);
   assert.equal(r.opaque, true);
   await page.close();
@@ -85,7 +85,7 @@ test('before the images are loaded, drawJacket still draws an opaque fallback in
   const r = await page.evaluate(async () => {
     const { drawJacket } = await import('/src/jacket.js');
     const out = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 10; i++) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 120;
       const ctx = cv.getContext('2d', { willReadFrequently: true });
       drawJacket(ctx, 120, { image: i, textColor: 0 });
@@ -95,7 +95,7 @@ test('before the images are loaded, drawJacket still draws an opaque fallback in
     }
     return out;
   });
-  assert.deepEqual(r, [true, true, true, true, true]);
+  assert.deepEqual(r, Array(10).fill(true));
   await page.close();
 });
 
@@ -128,6 +128,6 @@ test('recommendedJacket gives every genre a valid photo and text color', async (
   });
   assert.equal(r.ok, true);
   assert.equal(r.lofi, 'rainy-window');
-  assert.equal(r.edm, 'neon-drive');
+  assert.equal(r.edm, 'purple-tunnel');
   await page.close();
 });
