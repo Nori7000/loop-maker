@@ -46,7 +46,7 @@ export function createApp(root, options = {}) {
     openPortal: options.openPortal ?? billing.openPortal,
   };
   const exportVideo = options.exportVideo ?? ((args) => import('./video.js').then((m) => m.exportMp4(args)));
-  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, email: '', code: '', codeSent: false, notice: '', playing: false, export: null };
+  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, email: '', code: '', codeSent: false, notice: '', playing: false, rendering: false, export: null };
   let ctx = null;
   let player = null;
   let rebuildTimer = null;
@@ -148,16 +148,25 @@ export function createApp(root, options = {}) {
   async function playNow() {
     const p = ensurePlayer();
     const mine = ++playRequest;
-    const buf = await renderLoop(state.draft.song, genreOf());
+    if (!state.playing) { state.rendering = true; render(); } // rich genres take a few seconds on a phone: show it
+    let buf;
+    try {
+      buf = await renderLoop(state.draft.song, genreOf());
+    } catch (e) {
+      if (mine === playRequest) { state.rendering = false; render(); }
+      throw e;
+    }
     if (mine !== playRequest) return; // Back / Stop / export / a newer edit happened while rendering
     await p.start(buf);
     if (mine !== playRequest) { p.stop(); return; }
+    state.rendering = false;
     state.playing = true;
     tick();
   }
 
   function stopNow() {
     playRequest++;
+    state.rendering = false;
     clearTimeout(rebuildTimer);
     player?.stop();
     state.playing = false;
@@ -175,7 +184,7 @@ export function createApp(root, options = {}) {
 
   function onSongChanged() {
     persist();
-    if (state.playing) {
+    if (state.playing || state.rendering) { // re-render so the sound always matches the grid
       clearTimeout(rebuildTimer);
       rebuildTimer = setTimeout(playNow, 250);
     }
@@ -288,8 +297,10 @@ export function createApp(root, options = {}) {
         h('button', { id: 'back', onclick: () => { stopNow(); state.screen = 'genre'; render(); } }, L('← ジャンル', '← Genres')),
         h('strong', {}, `${L(g.name.ja, g.name.en)} · ${g.bpm} BPM`)),
       h('div', { class: 'bar' },
-        h('button', { id: 'play', class: 'primary', onclick: () => (state.playing ? (stopNow(), render()) : playNow().then(render)) },
-          state.playing ? L('■ とめる', '■ Stop') : L('▶ さいせい', '▶ Play')),
+        h('button', {
+          id: 'play', class: 'primary', disabled: state.rendering, 'aria-busy': state.rendering ? 'true' : false,
+          onclick: () => (state.playing ? (stopNow(), render()) : playNow().then(render)),
+        }, state.rendering ? L('音を作っています…', 'Preparing sound…') : state.playing ? L('■ とめる', '■ Stop') : L('▶ さいせい', '▶ Play')),
         h('button', { id: 'random', onclick: () => { state.draft = { ...state.draft, song: randomizeSong(g, Math.random) }; onSongChanged(); } }, L('おまかせ', 'Surprise me')),
         h('button', { id: 'clear', onclick: () => { state.draft = { ...state.draft, song: { ...createEmptySong(g), progression: song.progression } }; onSongChanged(); } }, L('ぜんぶ消す', 'Clear'))),
       h('div', { class: 'bar progressions' }, g.progressions.map((_, i) => h('button', {

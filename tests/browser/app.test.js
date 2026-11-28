@@ -180,3 +180,17 @@ test('email-code login: after the mail is requested a code field appears and a v
   assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('loopmaker.auth'))).access_token, 'A');
   assert.deepEqual(errors, []);
 });
+
+test('while a slow genre is being rendered Play shows a busy state, then switches to Stop', async () => {
+  await routeConfig(page, { UNLOCK_ALL_GENRES: true });
+  await open();
+  await page.locator('[data-genre="edm"]').click();
+  await page.locator('#editor').waitFor();
+  await page.locator('#play').click();
+  await page.waitForSelector('#play[aria-busy="true"]', { timeout: 2000 });
+  assert.equal(await page.locator('#play').isDisabled(), true);
+  await page.waitForSelector('#play:not([aria-busy="true"])', { timeout: 30000 });
+  assert.match(await page.locator('#play').textContent(), /Stop/);
+  assert.equal(await page.locator('#play').isDisabled(), false);
+  assert.deepEqual(errors, []);
+});
