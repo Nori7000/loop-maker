@@ -11,6 +11,11 @@ export const JACKET_IMAGES = [
   { id: 'retro-sunglasses', src: '/img/jackets/retro-sunglasses.webp', alt: { ja: 'レトロな機械とサングラス', en: 'Sunglasses on a retro gadget' } },
   { id: 'neon-triangle', src: '/img/jackets/neon-triangle.webp', alt: { ja: 'ネオンの三角形', en: 'Neon triangles in fog' } },
   { id: 'glass-ring', src: '/img/jackets/glass-ring.webp', alt: { ja: '光るガラスのリング', en: 'Glowing glass ring' } },
+  { id: 'golden-cocktail', src: '/img/jackets/golden-cocktail.webp', alt: { ja: 'ヤシの影とカクテル', en: 'Cocktail in palm shadows' } },
+  { id: 'lime-mint', src: '/img/jackets/lime-mint.webp', alt: { ja: 'ライムとミントの泡', en: 'Lime and mint in bubbles' } },
+  { id: 'blue-sax', src: '/img/jackets/blue-sax.webp', alt: { ja: '青い煙の中のサックス', en: 'Saxophone in blue smoke' } },
+  { id: 'vinyl-whiskey', src: '/img/jackets/vinyl-whiskey.webp', alt: { ja: 'レコードとウイスキー', en: 'Vinyl record and whiskey' } },
+  { id: 'upright-bass', src: '/img/jackets/upright-bass.webp', alt: { ja: 'ウッドベース', en: 'Upright bass in warm light' } },
 ];
 
 // Title color choices (the photo itself is never tinted).

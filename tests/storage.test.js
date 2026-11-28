@@ -46,7 +46,7 @@ test('loadDraft returns null for corrupt JSON and for the wrong shape', () => {
   store.set(DRAFT_KEY, JSON.stringify(old));
   assert.equal(loadDraft(), null);
   const range = draft();
-  range.jacket = { image: 10, textColor: 0 };
+  range.jacket = { image: 15, textColor: 0 };
   store.set(DRAFT_KEY, JSON.stringify(range));
   assert.equal(loadDraft(), null);
   const f = draft();
