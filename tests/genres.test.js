@@ -51,11 +51,16 @@ test('starter patterns have 16 steps in every part, and jacket indexes are in ra
     for (const row of [s.drums.kick, s.drums.snare, s.drums.hat, s.bass, s.chords, s.melody]) {
       assert.equal(row.length, 16, g.id);
     }
-    assert.ok(g.jacket.pattern >= 0 && g.jacket.pattern < 6, g.id);
-    assert.ok(g.jacket.color >= 0 && g.jacket.color < 8, g.id);
+    assert.ok(Number.isInteger(g.jacket.image) && g.jacket.image >= 0 && g.jacket.image < 5, g.id);
+    assert.ok(Number.isInteger(g.jacket.textColor) && g.jacket.textColor >= 0 && g.jacket.textColor < 8, g.id);
   }
 });
 
 test('getGenre throws for an unknown id', () => {
   assert.throws(() => getGenre('nope'));
+});
+
+test('each genre starts with its matching photo jacket and white text', () => {
+  assert.deepEqual(Object.fromEntries(GENRES.map((g) => [g.id, g.jacket.image])), { lofi: 2, pop: 1, chiptune: 3, edm: 4, hiphop: 0, citypop: 0 });
+  for (const g of GENRES) assert.equal(g.jacket.textColor, 0);
 });

@@ -41,7 +41,7 @@ export const GENRES = [
       { adj: ['雨あがりの', 'ねむたい', 'ほろ苦い', 'くもり空の', 'レトロな', 'ぬくもりの'], noun: ['カフェ', 'ベランダ', 'カセット', 'ひるね', 'ノート', '雨音'] },
       { adj: ['Rainy', 'Sleepy', 'Bittersweet', 'Cloudy', 'Vintage', 'Cozy'], noun: ['Cafe', 'Balcony', 'Cassette', 'Nap', 'Notebook', 'Raindrops'] },
     ),
-    jacket: { pattern: 2, color: 5 },
+    jacket: { image: 2, textColor: 0 },
     starter: {
       drums: { kick: onoff('x... .... x.x. ....'), snare: onoff('.... x... .... x...'), hat: onoff('x.x. x.x. x.x. x.x.') },
       bass: nums('0... .... 0... ..1.'), chords: onoff('x... .... .... ....'), melody: nums('.... 4... .... 2.3.'),
@@ -60,7 +60,7 @@ export const GENRES = [
       { adj: ['キラキラの', 'まっすぐな', 'はじまりの', 'にじいろの', 'ときめく', 'とびきりの'], noun: ['スマイル', 'ハート', 'パレード', '青春', 'ステージ', '約束'] },
       { adj: ['Sparkling', 'Straight', 'Starting', 'Rainbow', 'Fluttering', 'Super'], noun: ['Smile', 'Heart', 'Parade', 'Youth', 'Stage', 'Promise'] },
     ),
-    jacket: { pattern: 4, color: 1 },
+    jacket: { image: 1, textColor: 0 },
     starter: {
       drums: { kick: onoff('x... x... x... x...'), snare: onoff('.... x... .... x...'), hat: onoff('..x. ..x. ..x. ..x.') },
       bass: nums('0.0. 0.0. 0.0. 0.2.'), chords: onoff('x... x... x... x...'), melody: nums('2.4. 5.4. 2.4. 6...'),
@@ -79,7 +79,7 @@ export const GENRES = [
       { adj: ['8ビットの', 'ピコピコの', 'ドットの', 'ゲームセンターの', 'ハイスコアの', 'コインの'], noun: ['ダンジョン', 'ステージ', 'ボス', 'カートリッジ', 'ピクセル', 'レベル'] },
       { adj: ['8-bit', 'Beepy', 'Pixel', 'Arcade', 'High-score', 'Coin'], noun: ['Dungeon', 'Stage', 'Boss', 'Cartridge', 'Pixels', 'Level'] },
     ),
-    jacket: { pattern: 3, color: 6 },
+    jacket: { image: 3, textColor: 0 },
     starter: {
       drums: { kick: onoff('x... .... x... ....'), snare: onoff('.... x... .... x...'), hat: onoff('x.x. x.x. x.x. x.x.') },
       bass: nums('0.0. 0.0. 0.0. 0.0.'), chords: onoff('x.x. x.x. x.x. x.x.'), melody: nums('4.2. 3.1. 4.2. 0...'),
@@ -98,7 +98,7 @@ export const GENRES = [
       { adj: ['ネオンの', 'フロアの', '加速する', 'レーザーの', 'ドロップの', '眠らない'], noun: ['クラブ', 'ビート', 'フェス', 'ダンスフロア', 'シンセ', '夜明け'] },
       { adj: ['Neon', 'Dancefloor', 'Accelerating', 'Laser', 'Drop', 'Sleepless'], noun: ['Club', 'Beat', 'Festival', 'Floor', 'Synth', 'Daybreak'] },
     ),
-    jacket: { pattern: 5, color: 3 },
+    jacket: { image: 4, textColor: 0 },
     starter: {
       drums: { kick: onoff('x... x... x... x...'), snare: onoff('.... x... .... x...'), hat: onoff('..x. ..x. ..x. ..x.') },
       bass: nums('.0.0 .0.0 .0.0 .0.0'), chords: onoff('x... .... x... ....'), melody: nums('4.2. 3.5. 4.2. 6...'),
@@ -117,7 +117,7 @@ export const GENRES = [
       { adj: ['ストリートの', 'ブルックリンの', 'ゴールドの', 'ダートな', 'ストイックな', '真夜中の'], noun: ['サイファー', 'ブロック', 'ターンテーブル', 'フロウ', 'ネオン街', 'ルーフトップ'] },
       { adj: ['Street', 'Brooklyn', 'Golden', 'Dirty', 'Stoic', 'After-hours'], noun: ['Cypher', 'Block', 'Turntable', 'Flow', 'Boulevard', 'Rooftop'] },
     ),
-    jacket: { pattern: 1, color: 0 },
+    jacket: { image: 0, textColor: 0 },
     starter: {
       drums: { kick: onoff('x... ..x. ..x. ....'), snare: onoff('.... x... .... x...'), hat: onoff('x.x. x.x. x.x. x.xx') },
       bass: nums('0... ..0. ..0. ....'), chords: onoff('x... .... .... ....'), melody: nums('.... 2... ..1. 0...'),
@@ -136,7 +136,7 @@ export const GENRES = [
       { adj: ['真夏の', '港町の', 'ドライブの', 'ネオン街の', 'ほろ酔いの', '潮風の'], noun: ['ハイウェイ', 'ベイエリア', 'サマー', 'リゾート', 'カーラジオ', 'ナイトクルーズ'] },
       { adj: ['Midsummer', 'Harbor', 'Driving', 'Neon-lit', 'Tipsy', 'Salty'], noun: ['Highway', 'Bay Area', 'Summer', 'Resort', 'Car Radio', 'Night Cruise'] },
     ),
-    jacket: { pattern: 0, color: 7 },
+    jacket: { image: 0, textColor: 0 },
     starter: {
       drums: { kick: onoff('x... ..x. x... ..x.'), snare: onoff('.... x... .... x...'), hat: onoff('x.x. x.x. x.x. x.x.') },
       bass: nums('0.0. 2.0. 0.0. 1.0.'), chords: onoff('x... ..x. .x.. ....'), melody: nums('4.5. 6.4. 2... 3.4.'),
@@ -180,6 +180,6 @@ export function validateGenre(g) {
     if (s.melody.some((n) => n !== null && (n < 0 || n >= sc.length))) e.push('starter melody index out of scale');
     if (s.bass.some((n) => n !== null && ![0, 1, 2].includes(n))) e.push('starter bass must be 0, 1, 2 or null');
   }
-  if (!(g.jacket?.pattern >= 0 && g.jacket.pattern < 6 && g.jacket?.color >= 0 && g.jacket.color < 8)) e.push('jacket indexes out of range');
+  if (!(Number.isInteger(g.jacket?.image) && g.jacket.image >= 0 && Number.isInteger(g.jacket?.textColor) && g.jacket.textColor >= 0 && g.jacket.textColor < 8)) e.push('jacket indexes out of range');
   return e;
 }

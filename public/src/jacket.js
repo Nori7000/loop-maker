@@ -1,19 +1,54 @@
-export const JACKET_PATTERNS = ['circles', 'stripes', 'waves', 'grid', 'sun', 'stars'];
-
-export const JACKET_COLORS = [
-  { id: 'midnight', bg: '#1b1f3b', fg: '#f2c14e' },
-  { id: 'sakura', bg: '#ffd6e0', fg: '#d6336c' },
-  { id: 'mint', bg: '#d3f9e8', fg: '#087f5b' },
-  { id: 'ocean', bg: '#0b3954', fg: '#bfd7ea' },
-  { id: 'lemon', bg: '#fff3b0', fg: '#e09f3e' },
-  { id: 'grape', bg: '#3c1642', fg: '#d7a1f9' },
-  { id: 'coral', bg: '#ff6b6b', fg: '#fff1e6' },
-  { id: 'mono', bg: '#f1f1f1', fg: '#222222' },
+// Photo jackets (public/img/jackets). The drawn patterns below are only a fallback for when an image
+// is not loaded yet or failed to load, so a jacket is never a blank square.
+export const JACKET_IMAGES = [
+  { id: 'neon-street-car', src: '/img/jackets/neon-street-car.webp', alt: { ja: '夜のネオン街とオープンカー', en: 'Convertible on a neon street' } },
+  { id: 'sunset-palm', src: '/img/jackets/sunset-palm.webp', alt: { ja: '夕焼けの海とヤシの木', en: 'Palm tree at sunset' } },
+  { id: 'rainy-window', src: '/img/jackets/rainy-window.webp', alt: { ja: '雨の窓辺のランプ', en: 'Lamp by a rainy window' } },
+  { id: 'misty-lake', src: '/img/jackets/misty-lake.webp', alt: { ja: '霧の湖と山', en: 'Misty lake and mountains' } },
+  { id: 'neon-drive', src: '/img/jackets/neon-drive.webp', alt: { ja: 'ネオン街を走るオープンカー', en: 'Convertible driving through neon lights' } },
 ];
 
-export function recommendedJacket(genre) {
-  return { pattern: genre.jacket.pattern, color: genre.jacket.color };
+// Title color choices (the photo itself is never tinted).
+export const TEXT_COLORS = [
+  { id: 'white', fg: '#ffffff' },
+  { id: 'cream', fg: '#fff3d6' },
+  { id: 'pink', fg: '#ff8fc7' },
+  { id: 'cyan', fg: '#7df3ff' },
+  { id: 'yellow', fg: '#ffe14d' },
+  { id: 'orange', fg: '#ffa24d' },
+  { id: 'mint', fg: '#8dffc4' },
+  { id: 'lavender', fg: '#c9a7ff' },
+];
+
+const loaded = new Map(); // image index -> decoded HTMLImageElement
+
+export function getJacketImage(i) {
+  return loaded.get(i) ?? null;
 }
+
+// Loads every jacket photo. Never rejects: an image that fails simply stays missing and the fallback is drawn.
+export async function preloadJackets() {
+  await Promise.allSettled(JACKET_IMAGES.map(async (j, i) => {
+    if (loaded.has(i)) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = j.src;
+    await img.decode();
+    loaded.set(i, img);
+  }));
+}
+
+export function recommendedJacket(genre) {
+  return { image: genre.jacket.image, textColor: genre.jacket.textColor };
+}
+
+// ---- fallback drawing (old pattern art) ----
+const FALLBACK_PATTERNS = ['circles', 'stripes', 'waves', 'grid', 'sun', 'stars'];
+const FALLBACK_COLORS = [
+  { bg: '#1b1f3b', fg: '#f2c14e' }, { bg: '#ffd6e0', fg: '#d6336c' }, { bg: '#d3f9e8', fg: '#087f5b' },
+  { bg: '#0b3954', fg: '#bfd7ea' }, { bg: '#fff3b0', fg: '#e09f3e' }, { bg: '#3c1642', fg: '#d7a1f9' },
+  { bg: '#ff6b6b', fg: '#fff1e6' }, { bg: '#f1f1f1', fg: '#222222' },
+];
 
 const painters = {
   circles(ctx, s) {
@@ -77,12 +112,19 @@ const painters = {
   },
 };
 
+// Draws the jacket square at (0,0)..(size,size). sel = { image, textColor } (textColor is used by the video frame).
 export function drawJacket(ctx, size, sel) {
-  const color = JACKET_COLORS[sel.color] ?? JACKET_COLORS[0];
-  const paint = painters[JACKET_PATTERNS[sel.pattern]] ?? painters.circles;
+  const img = getJacketImage(sel.image);
   ctx.save();
-  ctx.fillStyle = color.bg; ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = color.fg; ctx.strokeStyle = color.fg;
-  paint(ctx, size);
+  if (img) {
+    const side = Math.min(img.naturalWidth, img.naturalHeight); // cover-fit, centered crop
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+  } else {
+    const color = FALLBACK_COLORS[sel.image % FALLBACK_COLORS.length] ?? FALLBACK_COLORS[0];
+    const paint = painters[FALLBACK_PATTERNS[sel.image % FALLBACK_PATTERNS.length]] ?? painters.circles;
+    ctx.fillStyle = color.bg; ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = color.fg; ctx.strokeStyle = color.fg;
+    paint(ctx, size);
+  }
   ctx.restore();
 }

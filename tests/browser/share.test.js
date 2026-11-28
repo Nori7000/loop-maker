@@ -72,7 +72,7 @@ test('drawFrame keeps a 100-character title inside x 60..1020 and the free water
     const render = (title, watermark) => {
       const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
       const x = c.getContext('2d', { willReadFrequently: true });
-      drawFrame(x, 7.5, { title, jacket: { pattern: 1, color: 0 }, watermark });
+      drawFrame(x, 7.5, { title, jacket: { image: 1, textColor: 0 }, watermark });
       return x.getImageData(0, 0, 1080, 1920).data;
     };
     const diffOutside = (a, b, x0, x1) => {

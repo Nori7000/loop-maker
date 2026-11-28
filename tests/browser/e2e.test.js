@@ -34,8 +34,8 @@ test('full free flow on a phone with no login: genre -> cells -> play -> jacket 
   await page.locator('#play').click();
   await page.waitForFunction(() => document.querySelector('.cell.playhead'));
   await page.locator('#play').click(); // stop
-  await page.locator('[data-jacket-pattern="2"]').click();
-  await page.locator('[data-jacket-color="6"]').click();
+  await page.locator('[data-jacket-image="3"]').click();
+  await page.locator('[data-text-color="6"]').click();
   await page.locator('#title-mode-random').click();
   await page.locator('#title-reroll').click();
   await page.locator('#export-btn').click();

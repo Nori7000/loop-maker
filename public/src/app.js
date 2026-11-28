@@ -4,7 +4,7 @@ import { createStarterSong, createEmptySong, randomizeSong, setCell, isEmpty, ST
 import { renderLoop, createPlayer } from './audio.js';
 import { isGenreUnlocked } from './access.js';
 import { loadDraft, saveDraft } from './storage.js';
-import { drawJacket, JACKET_PATTERNS, JACKET_COLORS, recommendedJacket } from './jacket.js';
+import { drawJacket, preloadJackets, JACKET_IMAGES, TEXT_COLORS, recommendedJacket } from './jacket.js';
 import { generateTitle, resolveTitle, TITLE_MAX } from './titles.js';
 import { drawFrame } from './videoFrame.js';
 import { shareVideo, saveVideo } from './share.js';
@@ -67,6 +67,7 @@ export function createApp(root, options = {}) {
     state.export = { phase: 'working' };
     render();
     try {
+      await preloadJackets(); // the video frame needs the decoded photo
       const audio = await renderLoop(draft.song, genre);
       const title = resolveTitle(draft.title, genre, getLang(), Math.random);
       const watermark = WATERMARK_FOR_FREE && !state.entitlement.member;
@@ -307,16 +308,17 @@ export function createApp(root, options = {}) {
     const pick = (patch) => { state.draft = { ...state.draft, jacket: { ...state.draft.jacket, ...patch } }; persist(); render(); };
     const g = genreOf();
     const setTitle = (patch) => { state.draft = { ...state.draft, title: { ...state.draft.title, ...patch } }; persist(); };
-    const titleText = h('p', { id: 'title-text' }, d.title.text);
+    const titleText = h('p', { id: 'title-text', style: `color:${(TEXT_COLORS[d.jacket.textColor] ?? TEXT_COLORS[0]).fg}` }, d.title.text);
     return h('div', { class: 'jt' },
       h('h3', {}, L('ジャケット', 'Jacket')),
       canvas,
-      h('div', { class: 'bar' }, JACKET_PATTERNS.map((_, i) => h('button', {
-        'data-jacket-pattern': String(i), 'aria-pressed': String(d.jacket.pattern === i), onclick: () => pick({ pattern: i }),
-      }, String(i + 1)))),
-      h('div', { class: 'bar swatches' }, JACKET_COLORS.map((c, i) => h('button', {
-        'data-jacket-color': String(i), 'aria-pressed': String(d.jacket.color === i), 'aria-label': c.id,
-        style: `background:${c.bg};border-color:${c.fg}`, onclick: () => pick({ color: i }),
+      h('div', { class: 'bar thumbs' }, JACKET_IMAGES.map((j, i) => h('button', {
+        'data-jacket-image': String(i), 'aria-pressed': String(d.jacket.image === i), 'aria-label': L(j.alt.ja, j.alt.en), onclick: () => pick({ image: i }),
+      }, h('img', { src: j.src, alt: '', width: '56', height: '56', loading: 'lazy' })))),
+      h('h3', {}, L('タイトルの色', 'Title color')),
+      h('div', { class: 'bar swatches' }, TEXT_COLORS.map((c, i) => h('button', {
+        'data-text-color': String(i), 'aria-pressed': String(d.jacket.textColor === i), 'aria-label': c.id,
+        style: `background:${c.fg}`, onclick: () => pick({ textColor: i }),
       }))),
       h('h3', {}, L('タイトル', 'Title')),
       h('div', { class: 'bar' },
@@ -361,6 +363,7 @@ export function createApp(root, options = {}) {
       try { globalThis.history.replaceState(null, '', globalThis.location.pathname + (q ? `?${q}` : '')); } catch { /* ignore */ }
     }
     render();
+    preloadJackets().then(render); // photos arrive after the first paint; redraw previews when they do
     refreshEntitlement(back === 'success' ? 6 : 0);
   }
 

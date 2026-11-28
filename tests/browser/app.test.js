@@ -115,8 +115,8 @@ test('jacket picker and title controls update and persist the draft', async () =
   await open();
   await page.locator('[data-genre="lofi"]').click();
   await page.locator('#editor').waitFor();
-  await page.locator('[data-jacket-color="3"]').click();
-  await page.locator('[data-jacket-pattern="4"]').click();
+  await page.locator('[data-text-color="3"]').click();
+  await page.locator('[data-jacket-image="4"]').click();
   await page.locator('#title-mode-own').click();
   await page.locator('#title-input').fill('あ'.repeat(40));
   assert.equal(Array.from(await page.locator('#title-input').inputValue()).length, 20);
@@ -125,8 +125,8 @@ test('jacket picker and title controls update and persist the draft', async () =
   assert.ok(t1.length > 0);
   await page.locator('#title-reroll').click();
   const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('loopmaker.draft.v1')));
-  assert.equal(draft.jacket.color, 3);
-  assert.equal(draft.jacket.pattern, 4);
+  assert.equal(draft.jacket.textColor, 3);
+  assert.equal(draft.jacket.image, 4);
   assert.equal(draft.title.mode, 'random');
   assert.ok(draft.title.text.length > 0);
   assert.deepEqual(errors, []);

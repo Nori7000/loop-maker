@@ -15,7 +15,7 @@ beforeEach(() => {
 
 const draft = () => ({
   song: createStarterSong(getGenre('lofi')),
-  jacket: { pattern: 2, color: 5 },
+  jacket: { image: 2, textColor: 5 },
   title: { mode: 'random', text: 'Rainy Cafe' },
 });
 
@@ -40,6 +40,14 @@ test('loadDraft returns null for corrupt JSON and for the wrong shape', () => {
   const e = draft();
   e.title.mode = 'weird';
   store.set(DRAFT_KEY, JSON.stringify(e));
+  assert.equal(loadDraft(), null);
+  const old = draft();
+  old.jacket = { pattern: 2, color: 5 }; // the drawn-pattern jackets of earlier versions
+  store.set(DRAFT_KEY, JSON.stringify(old));
+  assert.equal(loadDraft(), null);
+  const range = draft();
+  range.jacket = { image: 5, textColor: 0 };
+  store.set(DRAFT_KEY, JSON.stringify(range));
   assert.equal(loadDraft(), null);
   const f = draft();
   f.song.genreId = 'nope';

@@ -27,3 +27,6 @@ button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px
 .prompt { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 464px; margin: 0 auto; padding: 16px; background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; }
 .guide { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; }
 .guide ol { margin: 6px 0 0; padding-left: 20px; }
+.thumbs button { width: 64px; height: 64px; padding: 3px; border-radius: 12px; }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; border-radius: 9px; display: block; }
+.swatches button { border-color: var(--line); }
