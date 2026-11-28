@@ -8,7 +8,8 @@ import { drawJacket, JACKET_PATTERNS, JACKET_COLORS, recommendedJacket } from '.
 import { generateTitle, resolveTitle, TITLE_MAX } from './titles.js';
 import { drawFrame } from './videoFrame.js';
 import { shareVideo } from './share.js';
-import { WATERMARK_FOR_FREE } from '../config.js';
+import { WATERMARK_FOR_FREE, PRICE_JPY } from '../config.js';
+import * as billing from './billing.js';
 
 const PARTS = [
   { id: 'kick', ja: 'キック', en: 'Kick' },
@@ -36,9 +37,15 @@ const getCell = (song, part, step) => (part === 'kick' || part === 'snare' || pa
 const clamp20 = (s) => Array.from(s).slice(0, TITLE_MAX).join('');
 
 export function createApp(root, options = {}) {
-  const getEntitlement = options.getEntitlement ?? (async () => ({ member: false }));
+  const getEntitlement = options.getEntitlement ?? billing.getEntitlement;
+  const pay = {
+    isLoggedIn: options.isLoggedIn ?? billing.isLoggedIn,
+    sendMagicLink: options.sendMagicLink ?? billing.sendMagicLink,
+    startCheckout: options.startCheckout ?? billing.startCheckout,
+    openPortal: options.openPortal ?? billing.openPortal,
+  };
   const exportVideo = options.exportVideo ?? ((args) => import('./video.js').then((m) => m.exportMp4(args)));
-  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, playing: false, export: null };
+  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, email: '', notice: '', playing: false, export: null };
   let ctx = null;
   let player = null;
   let rebuildTimer = null;
@@ -186,10 +193,35 @@ export function createApp(root, options = {}) {
       })));
   }
 
+  async function onUpgrade() {
+    state.notice = '';
+    try {
+      if (pay.isLoggedIn()) { await pay.startCheckout(); return; }
+      await pay.sendMagicLink(state.email);
+      state.notice = L('ログイン用のメールを送りました。メールのリンクを開いてね', 'We sent you a login link. Open it from your email');
+    } catch {
+      state.notice = L('うまくいきませんでした。メールアドレスを確かめてもう一度ためしてね', 'Something went wrong. Check your email address and try again');
+    }
+    render();
+  }
+
+  async function onManage() {
+    try { await pay.openPortal(); } catch { state.notice = L('管理ページを開けませんでした', 'Could not open the billing page'); render(); }
+  }
+
   function renderPrompt() {
+    const loggedIn = pay.isLoggedIn();
     return h('div', { id: 'member-prompt', class: 'prompt', role: 'dialog' },
       h('p', {}, L('このジャンルは月額会員のみ。会員になるとすべてのジャンルが使えます。', 'This genre is for members. Join to unlock every genre.')),
-      h('button', { id: 'member-close', onclick: () => { state.prompt = false; render(); } }, L('とじる', 'Close')));
+      h('p', { id: 'member-price' }, L(`月額 ¥${PRICE_JPY}（税込）`, `¥${PRICE_JPY} / month (tax included)`)),
+      loggedIn ? '' : h('input', {
+        id: 'login-email', type: 'email', autocomplete: 'email', value: state.email, placeholder: L('メールアドレス', 'Email address'), 'aria-label': L('メールアドレス', 'Email address'),
+        oninput: (e) => { state.email = e.target.value; },
+      }),
+      h('button', { id: 'upgrade-btn', class: 'primary', onclick: onUpgrade }, loggedIn ? L('会員になる', 'Become a member') : L('ログインして会員になる', 'Log in to join')),
+      state.notice ? h('p', { id: 'member-notice' }, state.notice) : '',
+      h('p', {}, h('a', { href: '/tokushoho.html' }, L('特定商取引法に基づく表記', 'Legal notice (Japan)'))),
+      h('button', { id: 'member-close', onclick: () => { state.prompt = false; state.notice = ''; render(); } }, L('とじる', 'Close')));
   }
 
   function renderEditor() {
@@ -256,18 +288,38 @@ export function createApp(root, options = {}) {
   function render() {
     const focusId = document.activeElement?.id;
     root.replaceChildren(
-      h('header', {}, h('h1', {}, 'LoopMaker'), h('button', { id: 'lang-toggle', onclick: () => { setLang(getLang() === 'ja' ? 'en' : 'ja'); render(); } }, getLang() === 'ja' ? 'EN' : '日本語')),
+      h('header', {}, h('h1', {}, 'LoopMaker'), state.entitlement.member ? h('button', { id: 'manage-btn', onclick: onManage }, L('会員の管理・解約', 'Manage subscription')) : '', h('button', { id: 'lang-toggle', onclick: () => { setLang(getLang() === 'ja' ? 'en' : 'ja'); render(); } }, getLang() === 'ja' ? 'EN' : '日本語')),
       state.screen === 'editor' && state.draft ? renderEditor() : renderGenres(),
       state.prompt ? renderPrompt() : '');
     if (focusId === 'title-input') document.getElementById('title-input')?.focus();
     if (state.playing) tick();
   }
 
+  async function refreshEntitlement(retries = 0) {
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const e = await getEntitlement();
+        state.entitlement = { member: Boolean(e?.member) };
+      } catch { state.entitlement = { member: false }; }
+      render();
+      if (state.entitlement.member || i === retries) return;
+      await new Promise((r) => setTimeout(r, 1500)); // the Stripe webhook can arrive a moment after the redirect
+    }
+  }
+
   function start() {
+    billing.consumeLoginRedirect(); // back from the magic-link mail: keep the session, clean the URL
     const saved = loadDraft();
     if (saved) { state.draft = saved; state.screen = 'editor'; }
+    const params = new URLSearchParams(globalThis.location?.search ?? '');
+    const back = params.get('checkout');
+    if (back) {
+      params.delete('checkout');
+      const q = params.toString();
+      try { globalThis.history.replaceState(null, '', globalThis.location.pathname + (q ? `?${q}` : '')); } catch { /* ignore */ }
+    }
     render();
-    getEntitlement().then((e) => { state.entitlement = { member: Boolean(e?.member) }; render(); }).catch(() => {});
+    refreshEntitlement(back === 'success' ? 6 : 0);
   }
 
   start();

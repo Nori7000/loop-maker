@@ -23,6 +23,7 @@ beforeEach(async () => {
     };
   });
   page = await ctx.newPage();
+  await page.route('**/api/me', (route) => route.fulfill({ json: { member: false } })); // no backend in the static test server
   errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
