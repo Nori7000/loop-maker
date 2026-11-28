@@ -7,13 +7,14 @@ const HEIGHT = 1920;
 const SECONDS = 15;
 const FPS = 30;
 
-export async function exportMp4({ drawFrame, audio, onProgress, forceConvert = false }) {
+// audioContext: pass a context that was created or resumed inside a user tap (iOS refuses to start one later).
+export async function exportMp4({ drawFrame, audio, onProgress, forceConvert = false, audioContext }) {
   // forceConvert exists so tests can exercise the ffmpeg path on browsers that record MP4.
   const direct = !forceConvert && typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/mp4');
   // Recording takes the first 0.7 of progress; conversion (if any) the rest.
   const recShare = direct ? 1 : 0.7;
   const recorded = await record({
-    drawFrame, audio,
+    drawFrame, audio, audioContext,
     mimeType: direct ? 'video/mp4' : pickWebmType(),
     onProgress: (p) => onProgress?.(p * recShare),
   });
@@ -26,12 +27,12 @@ function pickWebmType() {
   return types.find((t) => MediaRecorder.isTypeSupported(t)) ?? 'video/webm';
 }
 
-async function record({ drawFrame, audio, mimeType, onProgress }) {
+async function record({ drawFrame, audio, audioContext, mimeType, onProgress }) {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx2d = canvas.getContext('2d');
-  const actx = new AudioContext();
+  const actx = audioContext ?? new AudioContext();
   await actx.resume();
   const dest = actx.createMediaStreamDestination();
   const src = actx.createBufferSource();
@@ -66,7 +67,7 @@ async function record({ drawFrame, audio, mimeType, onProgress }) {
   await stopped;
   src.stop();
   stream.getTracks().forEach((t) => t.stop());
-  await actx.close();
+  if (!audioContext) await actx.close(); // a context we were handed stays open for the caller
   return new Blob(chunks, { type: mimeType.split(';')[0] });
 }
 

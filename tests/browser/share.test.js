@@ -103,15 +103,20 @@ test('app: Make video exports then Share downloads when sharing is unavailable',
     localStorage.clear();
     document.body.innerHTML = '<div id="app"></div>';
     window.__exportArgs = null;
+    window.__ctxCount = 0;
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__ctxCount++; } };
     createApp(document.getElementById('app'), {
-      exportVideo: async (args) => { window.__exportArgs = Object.keys(args).sort(); args.onProgress?.(1); return new Blob(['mp4'], { type: 'video/mp4' }); },
+      exportVideo: async (args) => { window.__exportArgs = Object.keys(args).sort(); window.__gotCtx = args.audioContext instanceof Real; args.onProgress?.(1); return new Blob(['mp4'], { type: 'video/mp4' }); },
     });
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
   });
   await page.locator('[data-genre="lofi"]').click();
   await page.locator('#export-btn').click();
   await page.locator('#share-btn').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.__exportArgs), ['audio', 'drawFrame', 'onProgress']);
+  assert.deepEqual(await page.evaluate(() => window.__exportArgs), ['audio', 'audioContext', 'drawFrame', 'onProgress']);
+  assert.equal(await page.evaluate(() => window.__gotCtx), true, 'export receives an AudioContext made in the tap');
+  assert.equal(await page.evaluate(() => window.__ctxCount), 1, 'no second AudioContext is created');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#share-btn').click()]);
   assert.match(dl.suggestedFilename(), /\.mp4$/);
   await page.locator('#share-status').waitFor();

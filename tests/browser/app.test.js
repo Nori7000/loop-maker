@@ -131,3 +131,50 @@ test('jacket picker and title controls update and persist the draft', async () =
   assert.ok(draft.title.text.length > 0);
   assert.deepEqual(errors, []);
 });
+
+test('Play sets the iOS audio session to "playback" so the silent switch does not mute the loop', async () => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true }); });
+  await open();
+  await page.locator('[data-genre="lofi"]').click();
+  await page.locator('#editor').waitFor();
+  await page.locator('#play').click();
+  await page.waitForFunction(() => navigator.audioSession.type === 'playback');
+});
+
+test('tapping Back while the loop is still rendering never leaves music playing on the genre screen', async () => {
+  await page.addInitScript(() => {
+    window.__active = 0;
+    const start = AudioBufferSourceNode.prototype.start, stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (...a) { if (!this.__counted) { this.__counted = true; window.__active++; } return start.apply(this, a); };
+    AudioBufferSourceNode.prototype.stop = function (...a) { if (this.__counted && !this.__stopped) { this.__stopped = true; window.__active--; } return stop.apply(this, a); };
+  });
+  await open();
+  await page.locator('[data-genre="pop"]').click();
+  await page.locator('#editor').waitFor();
+  await page.locator('#play').click();
+  await page.locator('#back').click();
+  await page.waitForTimeout(2500);
+  assert.equal(await page.evaluate(() => window.__active), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('email-code login: after the mail is requested a code field appears and a valid code logs in inside the same page', async () => {
+  await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const WATERMARK_FOR_FREE = true; export const PRICE_JPY = 480; export const SUPABASE_URL = 'https://sb.test'; export const SUPABASE_ANON_KEY = 'anon';` }));
+  await page.route('https://sb.test/**', (r) => {
+    const u = r.request().url();
+    if (u.includes('/auth/v1/otp')) return r.fulfill({ contentType: 'application/json', body: '{}' });
+    if (u.includes('/auth/v1/verify')) return r.fulfill({ contentType: 'application/json', body: '{"access_token":"A","refresh_token":"R","expires_in":3600}' });
+    return r.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: '{"member":false}' }));
+  await open();
+  await page.locator('[data-genre="edm"]').click();
+  await page.locator('#login-email').fill('me@example.com');
+  await page.locator('#upgrade-btn').click();
+  await page.locator('#login-code').waitFor();
+  await page.locator('#login-code').fill('123456');
+  await page.locator('#verify-btn').click();
+  await page.locator('#login-email').waitFor({ state: 'detached' });
+  assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('loopmaker.auth'))).access_token, 'A');
+  assert.deepEqual(errors, []);
+});

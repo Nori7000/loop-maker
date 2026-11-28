@@ -41,11 +41,12 @@ export function createApp(root, options = {}) {
   const pay = {
     isLoggedIn: options.isLoggedIn ?? billing.isLoggedIn,
     sendMagicLink: options.sendMagicLink ?? billing.sendMagicLink,
+    verifyEmailCode: options.verifyEmailCode ?? billing.verifyEmailCode,
     startCheckout: options.startCheckout ?? billing.startCheckout,
     openPortal: options.openPortal ?? billing.openPortal,
   };
   const exportVideo = options.exportVideo ?? ((args) => import('./video.js').then((m) => m.exportMp4(args)));
-  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, email: '', notice: '', playing: false, export: null };
+  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, email: '', code: '', codeSent: false, notice: '', playing: false, export: null };
   let ctx = null;
   let player = null;
   let rebuildTimer = null;
@@ -60,6 +61,8 @@ export function createApp(root, options = {}) {
   async function doExport() {
     const draft = state.draft;
     const genre = genreOf();
+    ensurePlayer(); // iOS only lets an AudioContext start inside the tap, so unlock it before any await
+    ctx.resume?.();
     stopNow();
     state.export = { phase: 'working' };
     render();
@@ -68,7 +71,7 @@ export function createApp(root, options = {}) {
       const title = resolveTitle(draft.title, genre, getLang(), Math.random);
       const watermark = WATERMARK_FOR_FREE && !state.entitlement.member;
       const blob = await exportVideo({
-        audio,
+        audio, audioContext: ctx,
         drawFrame: (c, t) => drawFrame(c, t, { title, jacket: draft.jacket, watermark }),
         onProgress: (p) => { const el = document.getElementById('export-progress'); if (el) el.value = p; },
       });
@@ -118,6 +121,8 @@ export function createApp(root, options = {}) {
   }
 
   function ensurePlayer() {
+    // iOS treats Web Audio as "ambient" and the silent switch mutes it; ask for "playback" (Safari 17+).
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* unsupported */ }
     if (!ctx) {
       ctx = new AudioContext({ sampleRate: 44100 });
       player = createPlayer(ctx);
@@ -125,15 +130,20 @@ export function createApp(root, options = {}) {
     return player;
   }
 
+  let playRequest = 0;
   async function playNow() {
     const p = ensurePlayer();
+    const mine = ++playRequest;
     const buf = await renderLoop(state.draft.song, genreOf());
+    if (mine !== playRequest) return; // Back / Stop / export / a newer edit happened while rendering
     await p.start(buf);
+    if (mine !== playRequest) { p.stop(); return; }
     state.playing = true;
     tick();
   }
 
   function stopNow() {
+    playRequest++;
     clearTimeout(rebuildTimer);
     player?.stop();
     state.playing = false;
@@ -193,12 +203,26 @@ export function createApp(root, options = {}) {
       })));
   }
 
+  async function onVerify() {
+    state.notice = '';
+    try {
+      await pay.verifyEmailCode(state.email, state.code);
+      state.codeSent = false;
+      state.code = '';
+      refreshEntitlement(0);
+    } catch {
+      state.notice = L('コードが違うか、期限が切れています。もう一度ためしてね', 'The code is wrong or has expired. Please try again');
+    }
+    render();
+  }
+
   async function onUpgrade() {
     state.notice = '';
     try {
       if (pay.isLoggedIn()) { await pay.startCheckout(); return; }
       await pay.sendMagicLink(state.email);
-      state.notice = L('ログイン用のメールを送りました。メールのリンクを開いてね', 'We sent you a login link. Open it from your email');
+      state.codeSent = true;
+      state.notice = L('メールを送りました。届いた6桁のコードを入力するか、メールのリンクを開いてね', 'We sent an email. Enter the 6-digit code from it, or open the link');
     } catch {
       state.notice = L('うまくいきませんでした。メールアドレスを確かめてもう一度ためしてね', 'Something went wrong. Check your email address and try again');
     }
@@ -218,6 +242,11 @@ export function createApp(root, options = {}) {
         id: 'login-email', type: 'email', autocomplete: 'email', value: state.email, placeholder: L('メールアドレス', 'Email address'), 'aria-label': L('メールアドレス', 'Email address'),
         oninput: (e) => { state.email = e.target.value; },
       }),
+      !loggedIn && state.codeSent ? h('input', {
+        id: 'login-code', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '10', value: state.code,
+        placeholder: L('6桁のコード', '6-digit code'), 'aria-label': L('6桁のコード', '6-digit code'), oninput: (e) => { state.code = e.target.value; },
+      }) : '',
+      !loggedIn && state.codeSent ? h('button', { id: 'verify-btn', class: 'primary', onclick: onVerify }, L('コードでログイン', 'Log in with code')) : '',
       h('button', { id: 'upgrade-btn', class: 'primary', onclick: onUpgrade }, loggedIn ? L('会員になる', 'Become a member') : L('ログインして会員になる', 'Log in to join')),
       state.notice ? h('p', { id: 'member-notice' }, state.notice) : '',
       h('p', {}, h('a', { href: '/tokushoho.html' }, L('特定商取引法に基づく表記', 'Legal notice (Japan)'))),

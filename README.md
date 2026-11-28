@@ -27,4 +27,4 @@ npm test
 | `SUPABASE_ANON_KEY` | Supabase の公開（anon）キー |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase の service_role キー（秘密。サーバーだけで使う） |
 
-ブラウザに入れてよい公開値は `config.js` の `SUPABASE_URL` と `SUPABASE_ANON_KEY`（anon キーのみ）、価格表示の `PRICE_JPY` です。`supabase/schema.sql` を Supabase の SQL Editor で1回実行すると会員テーブルができます。Supabase の「Redirect URLs」に公開URLを追加してください。`tokushoho.html` の【要入力】は公開前に埋めてください。
+ブラウザに入れてよい公開値は `config.js` の `SUPABASE_URL` と `SUPABASE_ANON_KEY`（anon キーのみ）、価格表示の `PRICE_JPY` です。`supabase/schema.sql` を Supabase の SQL Editor で1回実行すると会員テーブルができます。Supabase の「Redirect URLs」に公開URLを追加してください。ログインメールのテンプレート（Magic Link）には、リンクに加えて 6桁コード `{{ .Token }}` を載せてください（iPhone のホーム画面アプリやメールアプリ内ブラウザではリンクから戻れないため、コード入力でログインします）。`tokushoho.html` の【要入力】は公開前に埋めてください。

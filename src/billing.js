@@ -67,6 +67,23 @@ export async function sendMagicLink(email) {
   if (!r.ok) throw new Error('login failed');
 }
 
+// Finishes login with the 6-digit code from the same email (works where the magic link cannot return to this
+// page: iOS Home Screen apps, mail apps' in-app browsers). cfg is injectable for tests.
+export async function verifyEmailCode(email, code, cfg = { url: SUPABASE_URL, key: SUPABASE_ANON_KEY }) {
+  const addr = String(email || '').trim();
+  const token = String(code || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) throw new Error('invalid email');
+  if (!/^\d{6,10}$/.test(token)) throw new Error('invalid code');
+  if (!cfg.url || !cfg.key) throw new Error('login not configured');
+  const r = await fetch(`${String(cfg.url).replace(/\/+$/, '')}/auth/v1/verify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg.key }, body: JSON.stringify({ type: 'email', email: addr, token }),
+  });
+  if (!r.ok) throw new Error('code refused');
+  const t = await r.json();
+  if (!t.access_token) throw new Error('no session');
+  writeAuth(fromTokens(t));
+}
+
 // { member: boolean }. Every failure (offline, 4xx/5xx, bad body) means "not a member".
 export async function getEntitlement() {
   try {
