@@ -122,3 +122,46 @@ test('app: Make video exports then Share downloads when sharing is unavailable',
   await page.locator('#share-status').waitFor();
   assert.deepEqual(errors, []);
 });
+
+test('saveVideo downloads the file with a safe name and never opens the share sheet', async () => {
+  await fresh();
+  const [dl, r] = await Promise.all([
+    page.waitForEvent('download'),
+    page.evaluate(async () => {
+      const { saveVideo } = await import('/src/share.js');
+      window.__shared = 0;
+      Object.defineProperty(navigator, 'share', { value: async () => { window.__shared++; }, configurable: true });
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      return saveVideo(new Blob(['x'], { type: 'video/mp4' }), 'My: Song/1');
+    }),
+  ]);
+  assert.equal(r, 'downloaded');
+  assert.equal(dl.suggestedFilename(), 'My Song1.mp4');
+  assert.equal(await page.evaluate(() => window.__shared), 0);
+});
+
+test('app: a finished video offers Save and the TikTok steps; Save downloads without the share sheet', async () => {
+  await fresh();
+  await page.evaluate(async () => {
+    const { createApp } = await import('/src/app.js');
+    localStorage.clear();
+    document.body.innerHTML = '<div id="app"></div>';
+    window.__shared = 0;
+    createApp(document.getElementById('app'), {
+      exportVideo: async (args) => { args.onProgress?.(1); return new Blob(['mp4'], { type: 'video/mp4' }); },
+    });
+    Object.defineProperty(navigator, 'share', { value: async () => { window.__shared++; }, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+  });
+  await page.locator('[data-genre="lofi"]').click();
+  assert.equal(await page.locator('#tiktok-guide').count(), 0, 'no guide before a video exists');
+  await page.locator('#export-btn').click();
+  await page.locator('#share-btn').waitFor();
+  assert.equal(await page.locator('#tiktok-guide').isVisible(), true);
+  assert.equal(await page.locator('#tiktok-guide li').count(), 3);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#save-btn').click()]);
+  assert.match(dl.suggestedFilename(), /\.mp4$/);
+  await page.locator('#share-status').waitFor();
+  assert.equal(await page.evaluate(() => window.__shared), 0);
+  assert.deepEqual(errors, []);
+});

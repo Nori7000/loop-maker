@@ -11,8 +11,16 @@ function download(file) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+const makeFile = (blob, title) => new File([blob], `${safeName(title)}.mp4`, { type: blob.type || 'video/mp4' });
+
+// Plain download (used for apps that never appear in the share sheet, e.g. TikTok).
+export function saveVideo(blob, title) {
+  download(makeFile(blob, title));
+  return 'downloaded';
+}
+
 export async function shareVideo(blob, title) {
-  const file = new File([blob], `${safeName(title)}.mp4`, { type: blob.type || 'video/mp4' });
+  const file = makeFile(blob, title);
   if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: String(title ?? '') });

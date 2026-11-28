@@ -7,7 +7,7 @@ import { loadDraft, saveDraft } from './storage.js';
 import { drawJacket, JACKET_PATTERNS, JACKET_COLORS, recommendedJacket } from './jacket.js';
 import { generateTitle, resolveTitle, TITLE_MAX } from './titles.js';
 import { drawFrame } from './videoFrame.js';
-import { shareVideo } from './share.js';
+import { shareVideo, saveVideo } from './share.js';
 import { WATERMARK_FOR_FREE, PRICE_JPY } from '../config.js';
 import * as billing from './billing.js';
 
@@ -90,6 +90,12 @@ export function createApp(root, options = {}) {
     render();
   }
 
+  function doSave() {
+    const { blob, title } = state.export;
+    state.export = { ...state.export, result: saveVideo(blob, title) };
+    render();
+  }
+
   const SHARE_MESSAGE = {
     shared: () => L('共有しました', 'Shared'),
     downloaded: () => L('動画を保存しました。TikTok / Instagram / X のアプリから投稿してね', 'Video saved. Post it from the TikTok / Instagram / X app'),
@@ -104,7 +110,14 @@ export function createApp(root, options = {}) {
     if (ex?.phase === 'done') {
       return h('div', { class: 'bar export' },
         h('button', { id: 'share-btn', class: 'primary', onclick: doShare }, L('シェアする', 'Share')),
-        ex.result ? h('p', { id: 'share-status' }, SHARE_MESSAGE[ex.result]()) : '');
+        h('button', { id: 'save-btn', onclick: doSave }, L('動画を保存', 'Save video')),
+        ex.result ? h('p', { id: 'share-status' }, SHARE_MESSAGE[ex.result]()) : '',
+        h('div', { id: 'tiktok-guide', class: 'guide' },
+          h('strong', {}, L('TikTok に投稿するには', 'To post on TikTok')),
+          h('ol', {},
+            h('li', {}, L('「動画を保存」を押す', 'Tap "Save video"')),
+            h('li', {}, L('TikTok を開いて、下の「＋」を押す', 'Open TikTok and tap the "+" at the bottom')),
+            h('li', {}, L('右下の「アップロード」から、保存した動画を選ぶ', 'Tap "Upload" at the bottom right and pick the saved video')))));
     }
     return h('div', { class: 'bar export' },
       h('button', { id: 'export-btn', class: 'primary', disabled: empty, onclick: () => (options.onExport ? options.onExport(state.draft) : doExport()) }, L('動画を作る', 'Make video')),

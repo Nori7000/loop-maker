@@ -25,3 +25,5 @@ button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px
 #title-text { flex: 1; margin: 0; font-weight: 700; }
 #export-hint { width: 100%; margin: 0; opacity: .7; font-size: 14px; } [hidden] { display: none !important; }
 .prompt { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 464px; margin: 0 auto; padding: 16px; background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; }
+.guide { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; }
+.guide ol { margin: 6px 0 0; padding-left: 20px; }
