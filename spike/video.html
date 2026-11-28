@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video export spike</title>
+<style>body{font:16px system-ui;padding:1.5rem}button{font-size:1.2rem;padding:.8rem 1.2rem}#log{white-space:pre-wrap;margin-top:1rem}</style>
+<button id="go">Make 15 s test video</button>
+<div id="log"></div><div id="out"></div>
+<script type="module">
+import { exportMp4 } from '../src/video.js';
+const log = (m) => { document.getElementById('log').textContent = m; };
+document.getElementById('go').onclick = async (ev) => {
+  ev.target.disabled = true;
+  try {
+    const sr = 44100;
+    const audio = new AudioContext().createBuffer(1, sr * 15, sr);
+    const d = audio.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = 0.3 * Math.sin(2 * Math.PI * 440 * i / sr);
+    const t0 = performance.now();
+    const blob = await exportMp4({
+      audio,
+      drawFrame: (c, t) => {
+        c.fillStyle = `hsl(${t * 24}, 70%, 50%)`; c.fillRect(0, 0, 1080, 1920);
+        c.fillStyle = '#fff'; c.font = 'bold 120px sans-serif'; c.textAlign = 'center';
+        c.fillText(t.toFixed(1) + ' s', 540, 960);
+      },
+      onProgress: (p) => log('Working... ' + Math.round(p * 100) + '%'),
+    });
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    const url = URL.createObjectURL(blob);
+    const mode = MediaRecorder.isTypeSupported('video/mp4') ? 'direct MP4' : 'WebM + ffmpeg.wasm';
+    log(`Done in ${secs} s (${mode}), ${(blob.size / 1e6).toFixed(2)} MB, type ${blob.type}`);
+    document.getElementById('out').innerHTML = `<p><a download="loopmaker-spike.mp4" href="${url}">Download MP4</a></p><video src="${url}" controls playsinline style="max-width:60vw"></video>`;
+  } catch (e) { log('Failed: ' + e.message); }
+  ev.target.disabled = false;
+};
+</script>
+</html>
