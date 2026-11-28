@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GENRES, getGenre, validateGenre, barsOf } from '../src/genres.js';
+
+test('launch genres are lofi, pop, chiptune, edm, hiphop, citypop in that order', () => {
+  assert.deepEqual(GENRES.map((g) => g.id), ['lofi', 'pop', 'chiptune', 'edm', 'hiphop', 'citypop']);
+});
+
+test('exactly lofi, pop and chiptune are free', () => {
+  assert.deepEqual(GENRES.filter((g) => g.free).map((g) => g.id), ['lofi', 'pop', 'chiptune']);
+});
+
+test('tempos are 64,128,128,128,64,96', () => {
+  assert.deepEqual(GENRES.map((g) => g.bpm), [64, 128, 128, 128, 64, 96]);
+});
+
+test('every genre passes validateGenre', () => {
+  for (const g of GENRES) assert.deepEqual(validateGenre(g), [], g.id);
+});
+
+test('validateGenre flags a tempo that is not a multiple of 16', () => {
+  const bad = { ...getGenre('pop'), bpm: 100 };
+  assert.ok(validateGenre(bad).length > 0);
+});
+
+test('validateGenre flags a progression length that does not divide the bar count', () => {
+  const g = getGenre('citypop'); // 6 bars
+  const five = Array.from({ length: 5 }, () => ({ root: 0, minor: false }));
+  assert.ok(validateGenre({ ...g, progressions: [five, ...g.progressions] }).length > 0);
+});
+
+test('barsOf is bpm / 16', () => {
+  assert.equal(barsOf(getGenre('lofi')), 4);
+  assert.equal(barsOf(getGenre('citypop')), 6);
+  assert.equal(barsOf(getGenre('pop')), 8);
+});
+
+test('each genre has >= 2 progressions and >= 20 title words per list in both languages', () => {
+  for (const g of GENRES) {
+    assert.ok(g.progressions.length >= 2, `${g.id} progressions`);
+    for (const lang of ['ja', 'en']) {
+      assert.ok(g.titleWords[lang].adj.length >= 20, `${g.id} ${lang} adj`);
+      assert.ok(g.titleWords[lang].noun.length >= 20, `${g.id} ${lang} noun`);
+    }
+  }
+});
+
+test('starter patterns have 16 steps in every part, and jacket indexes are in range', () => {
+  for (const g of GENRES) {
+    const s = g.starter;
+    for (const row of [s.drums.kick, s.drums.snare, s.drums.hat, s.bass, s.chords, s.melody]) {
+      assert.equal(row.length, 16, g.id);
+    }
+    assert.ok(g.jacket.pattern >= 0 && g.jacket.pattern < 6, g.id);
+    assert.ok(g.jacket.color >= 0 && g.jacket.color < 8, g.id);
+  }
+});
+
+test('getGenre throws for an unknown id', () => {
+  assert.throws(() => getGenre('nope'));
+});
