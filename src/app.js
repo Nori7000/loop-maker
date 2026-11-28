@@ -5,7 +5,10 @@ import { renderLoop, createPlayer } from './audio.js';
 import { isGenreUnlocked } from './access.js';
 import { loadDraft, saveDraft } from './storage.js';
 import { drawJacket, JACKET_PATTERNS, JACKET_COLORS, recommendedJacket } from './jacket.js';
-import { generateTitle, TITLE_MAX } from './titles.js';
+import { generateTitle, resolveTitle, TITLE_MAX } from './titles.js';
+import { drawFrame } from './videoFrame.js';
+import { shareVideo } from './share.js';
+import { WATERMARK_FOR_FREE } from '../config.js';
 
 const PARTS = [
   { id: 'kick', ja: 'キック', en: 'Kick' },
@@ -34,14 +37,70 @@ const clamp20 = (s) => Array.from(s).slice(0, TITLE_MAX).join('');
 
 export function createApp(root, options = {}) {
   const getEntitlement = options.getEntitlement ?? (async () => ({ member: false }));
-  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, playing: false };
+  const exportVideo = options.exportVideo ?? ((args) => import('./video.js').then((m) => m.exportMp4(args)));
+  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, playing: false, export: null };
   let ctx = null;
   let player = null;
   let rebuildTimer = null;
   let raf = 0;
 
   const genreOf = () => getGenre(state.draft.song.genreId);
-  const persist = () => saveDraft(state.draft);
+  const persist = () => {
+    saveDraft(state.draft);
+    if (state.export && state.export.phase !== 'working') state.export = null; // the video no longer matches the draft
+  };
+
+  async function doExport() {
+    const draft = state.draft;
+    const genre = genreOf();
+    stopNow();
+    state.export = { phase: 'working' };
+    render();
+    try {
+      const audio = await renderLoop(draft.song, genre);
+      const title = resolveTitle(draft.title, genre, getLang(), Math.random);
+      const watermark = WATERMARK_FOR_FREE && !state.entitlement.member;
+      const blob = await exportVideo({
+        audio,
+        drawFrame: (c, t) => drawFrame(c, t, { title, jacket: draft.jacket, watermark }),
+        onProgress: (p) => { const el = document.getElementById('export-progress'); if (el) el.value = p; },
+      });
+      state.export = { phase: 'done', blob, title };
+    } catch (e) {
+      console.warn('export failed', e);
+      state.export = { phase: 'error' };
+    }
+    render();
+  }
+
+  async function doShare() {
+    const { blob, title } = state.export;
+    const result = await shareVideo(blob, title);
+    state.export = { ...state.export, result };
+    render();
+  }
+
+  const SHARE_MESSAGE = {
+    shared: () => L('共有しました', 'Shared'),
+    downloaded: () => L('動画を保存しました。TikTok / Instagram / X のアプリから投稿してね', 'Video saved. Post it from the TikTok / Instagram / X app'),
+    cancelled: () => L('共有をキャンセルしました', 'Share cancelled'),
+  };
+
+  function renderExport(empty) {
+    const ex = state.export;
+    if (ex?.phase === 'working') {
+      return h('div', { class: 'bar export' }, h('p', {}, L('動画を作っています…', 'Making your video…')), h('progress', { id: 'export-progress', max: '1', value: '0' }));
+    }
+    if (ex?.phase === 'done') {
+      return h('div', { class: 'bar export' },
+        h('button', { id: 'share-btn', class: 'primary', onclick: doShare }, L('シェアする', 'Share')),
+        ex.result ? h('p', { id: 'share-status' }, SHARE_MESSAGE[ex.result]()) : '');
+    }
+    return h('div', { class: 'bar export' },
+      h('button', { id: 'export-btn', class: 'primary', disabled: empty, onclick: () => (options.onExport ? options.onExport(state.draft) : doExport()) }, L('動画を作る', 'Make video')),
+      ex?.phase === 'error' ? h('p', { id: 'export-error' }, L('動画を作れませんでした。もう一度ためしてね', 'Could not make the video. Please try again')) : '',
+      h('p', { id: 'export-hint', hidden: !empty }, L('マスをポチポチして曲を作ろう', 'Tap some cells to make a song')));
+  }
 
   function newDraft(genre) {
     return {
@@ -163,9 +222,7 @@ export function createApp(root, options = {}) {
       }, `${L('コード進行', 'Chords')} ${String.fromCharCode(65 + i)}`))),
       rows,
       renderJacketTitle(),
-      h('div', { class: 'bar export' },
-        h('button', { id: 'export-btn', class: 'primary', disabled: empty, onclick: () => options.onExport?.(state.draft) }, L('動画を作る', 'Make video')),
-        h('p', { id: 'export-hint', hidden: !empty }, L('マスをポチポチして曲を作ろう', 'Tap some cells to make a song'))));
+      renderExport(empty));
   }
 
   function renderJacketTitle() {
