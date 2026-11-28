@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { startServer } from './server.js';
+import { routeConfig } from './config-stub.js';
 
 let server, browser, ctx, page, meCalls;
 before(async () => {
@@ -13,6 +14,7 @@ after(async () => { await browser?.close(); await server?.close(); });
 beforeEach(async () => {
   await ctx?.close();
   ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await routeConfig(ctx);
   page = await ctx.newPage();
   meCalls = 0;
 });

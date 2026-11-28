@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { startServer } from './server.js';
+import { routeConfig } from './config-stub.js';
 
 let server, browser, ctx, page, errors;
 before(async () => {
@@ -22,6 +23,7 @@ beforeEach(async () => {
       resume() { window.__resumeCalls++; return super.resume(); }
     };
   });
+  await routeConfig(ctx);
   page = await ctx.newPage();
   await page.route('**/api/me', (route) => route.fulfill({ json: { member: false } })); // no backend in the static test server
   errors = [];
@@ -159,7 +161,7 @@ test('tapping Back while the loop is still rendering never leaves music playing 
 });
 
 test('email-code login: after the mail is requested a code field appears and a valid code logs in inside the same page', async () => {
-  await page.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const WATERMARK_FOR_FREE = true; export const PRICE_JPY = 480; export const SUPABASE_URL = 'https://sb.test'; export const SUPABASE_ANON_KEY = 'anon';` }));
+  await routeConfig(page, { SUPABASE_URL: 'https://sb.test', SUPABASE_ANON_KEY: 'anon' });
   await page.route('https://sb.test/**', (r) => {
     const u = r.request().url();
     if (u.includes('/auth/v1/otp')) return r.fulfill({ contentType: 'application/json', body: '{}' });

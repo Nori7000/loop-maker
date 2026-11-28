@@ -8,7 +8,7 @@ import { drawJacket, preloadJackets, JACKET_IMAGES, TEXT_COLORS, recommendedJack
 import { generateTitle, resolveTitle, TITLE_MAX } from './titles.js';
 import { drawFrame } from './videoFrame.js';
 import { shareVideo, saveVideo } from './share.js';
-import { WATERMARK_FOR_FREE, PRICE_JPY } from '../config.js';
+import { WATERMARK_FOR_FREE, PRICE_JPY, UNLOCK_ALL_GENRES } from '../config.js';
 import * as billing from './billing.js';
 
 const PARTS = [
@@ -202,6 +202,7 @@ export function createApp(root, options = {}) {
   function renderGenres() {
     return h('section', { id: 'genres' },
       h('h2', {}, L('ジャンルをえらぶ', 'Pick a genre')),
+      UNLOCK_ALL_GENRES ? h('p', { id: 'demo-note', class: 'note' }, L('お試し公開中：すべてのジャンルを自由に使えます', 'Trial period: every genre is open')) : '',
       h('div', { class: 'genre-list' }, GENRES.map((g) => {
         const locked = !isGenreUnlocked(g, state.entitlement);
         return h('button', {
