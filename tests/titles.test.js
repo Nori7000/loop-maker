@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GENRES, getGenre } from '../src/genres.js';
-import { generateTitle, clampTitle, resolveTitle, TITLE_MAX } from '../src/titles.js';
+import { GENRES, getGenre } from '../public/src/genres.js';
+import { generateTitle, clampTitle, resolveTitle, TITLE_MAX } from '../public/src/titles.js';
 
 function seeded(seed) {
   let a = seed;

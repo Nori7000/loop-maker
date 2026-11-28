@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { getEntitlement, startCheckout, openPortal, verifyEmailCode, AUTH_KEY } from '../src/billing.js';
+import { getEntitlement, startCheckout, openPortal, verifyEmailCode, AUTH_KEY } from '../public/src/billing.js';
 
 const store = new Map();
 beforeEach(() => {

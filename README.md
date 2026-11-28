@@ -13,6 +13,19 @@ npm test
 
 `tests/*.test.js` は Node だけで動きます。`tests/browser/` は Playwright（Chromium）を使うブラウザテストです。
 
+## ファイル構成と公開（Cloudflare Pages）
+
+| パス | 内容 |
+|---|---|
+| `public/` | 公開するアプリ本体（HTML / JS / CSS / アイコン / ffmpeg）。**ここだけ**が公開される |
+| `functions/`, `paylib/` | 課金・ログイン用のサーバー処理（Cloudflare Pages Functions） |
+| `supabase/` | 会員テーブルの SQL |
+| `docs/`, `tests/` | 設計書・計画書・テスト（公開されない） |
+
+Cloudflare Pages の設定: Framework preset は `None`、Build command は空欄、**Build output directory は `public`**。`functions/` はリポジトリ直下に置いたままで動きます。
+
+Cloudflare Pages は1ファイル 25 MiB までのため、約31MBの `ffmpeg-core.wasm` は `public/vendor/ffmpeg/core/ffmpeg-core.wasm.part0` と `.part1` の2つに分けてあります（`public/src/video.js` が読み込み時に結合します）。`tests/deploy.test.js` が25 MiBを超えるファイルが `public/` に入っていないか確認します。
+
 ## 環境変数
 
 ログインと課金のサーバー側（`functions/api/`、Cloudflare Pages Functions）は、鍵を環境変数から読みます。リポジトリには鍵を置きません。ホスティング先のプロジェクト設定に入れてください。

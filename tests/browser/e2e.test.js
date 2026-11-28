@@ -59,7 +59,7 @@ test('the web app manifest and icons are served and the manifest is valid', asyn
 
 test('every Japanese string in src/app.js goes through L(ja, en)', async () => {
   const { readFile } = await import('node:fs/promises');
-  const lines = (await readFile(new URL('../../src/app.js', import.meta.url), 'utf8')).split('\n');
+  const lines = (await readFile(new URL('../../public/src/app.js', import.meta.url), 'utf8')).split('\n');
   const jp = /[぀-ヿ一-鿿]/;
   const bad = lines.map((l, i) => [l, i + 1]).filter(([l]) => jp.test(l) && !/L\(['"`]/.test(l) && !/\bja:/.test(l) && !l.includes("'日本語'") /* a language's own name is never translated */ && !l.trim().startsWith('//'));
   assert.deepEqual(bad.map(([, n]) => n), [], 'lines with bare Japanese text');

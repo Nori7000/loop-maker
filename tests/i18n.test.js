@@ -12,7 +12,7 @@ function stubEnv({ search = '', saved = null, navLang = 'ja-JP' } = {}) {
   Object.defineProperty(globalThis, 'navigator', { value: { language: navLang }, configurable: true });
   return store;
 }
-const fresh = () => import(`../src/i18n.js?case=${n++}`);
+const fresh = () => import(`../public/src/i18n.js?case=${n++}`);
 
 beforeEach(() => stubEnv());
 

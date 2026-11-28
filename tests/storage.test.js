@@ -1,8 +1,8 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { getGenre } from '../src/genres.js';
-import { createStarterSong } from '../src/song.js';
-import { saveDraft, loadDraft, DRAFT_KEY } from '../src/storage.js';
+import { getGenre } from '../public/src/genres.js';
+import { createStarterSong } from '../public/src/song.js';
+import { saveDraft, loadDraft, DRAFT_KEY } from '../public/src/storage.js';
 
 let store;
 beforeEach(() => {

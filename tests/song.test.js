@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GENRES, getGenre, barsOf } from '../src/genres.js';
-import { STEPS, createEmptySong, createStarterSong, randomizeSong, setCell, isEmpty, buildEvents } from '../src/song.js';
+import { GENRES, getGenre, barsOf } from '../public/src/genres.js';
+import { STEPS, createEmptySong, createStarterSong, randomizeSong, setCell, isEmpty, buildEvents } from '../public/src/song.js';
 
 function mulberry32(a) {
   return () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GENRES, getGenre, validateGenre, barsOf } from '../src/genres.js';
+import { GENRES, getGenre, validateGenre, barsOf } from '../public/src/genres.js';
 
 test('launch genres are lofi, pop, chiptune, edm, hiphop, citypop in that order', () => {
   assert.deepEqual(GENRES.map((g) => g.id), ['lofi', 'pop', 'chiptune', 'edm', 'hiphop', 'citypop']);

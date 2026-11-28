@@ -1,6 +1,6 @@
 # Spike: video export (Task 2)
 
-Implementation: `src/video.js` (`exportMp4`), test: `tests/browser/video.test.js`, manual page: `spike/video.html`.
+Implementation: `src/video.js` (`exportMp4`), test: `tests/browser/video.test.js`, manual page: `public/spike/video.html`.
 
 ## Results (Chromium via Playwright, headless, Linux sandbox)
 
@@ -20,7 +20,7 @@ Notes:
 
 ## Result of the test
 
-PASSED in Chromium for both paths. NOT tested on iPhone Safari or Android Chrome (no device available to the builder). The user still needs to open `spike/video.html` on both and try uploading to TikTok / Instagram / X; record results below.
+PASSED in Chromium for both paths. NOT tested on iPhone Safari or Android Chrome (no device available to the builder). The user still needs to open `public/spike/video.html` on both and try uploading to TikTok / Instagram / X; record results below.
 
 | Device | Path used | Time | Plays | Accepted by TikTok / IG / X |
 |---|---|---|---|---|

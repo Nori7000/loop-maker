@@ -80,10 +80,18 @@ function loadFfmpeg() {
     const base = new URL('../vendor/ffmpeg/', import.meta.url);
     const { FFmpeg } = await import(new URL('index.js', base));
     const ff = new FFmpeg();
-    await ff.load({
-      coreURL: new URL('core/ffmpeg-core.js', base).href,
-      wasmURL: new URL('core/ffmpeg-core.wasm', base).href,
-    });
+    // The 31 MB wasm is stored as two parts (hosting limit: 25 MiB per file) and joined here.
+    const parts = await Promise.all(['part0', 'part1'].map(async (n) => {
+      const r = await fetch(new URL(`core/ffmpeg-core.wasm.${n}`, base));
+      if (!r.ok) throw new Error(`ffmpeg wasm ${n}: ${r.status}`);
+      return r.arrayBuffer();
+    }));
+    const wasmURL = URL.createObjectURL(new Blob(parts, { type: 'application/wasm' }));
+    try {
+      await ff.load({ coreURL: new URL('core/ffmpeg-core.js', base).href, wasmURL });
+    } finally {
+      URL.revokeObjectURL(wasmURL);
+    }
     return ff;
   })();
   ffmpegPromise.catch(() => { ffmpegPromise = undefined; });
