@@ -1,5 +1,6 @@
 // Offline render of a Song into a seamless 15 s loop, plus a looping player.
 import { buildEvents } from './song.js';
+import { renderRich } from './synth/rich.js';
 
 export const LOOP_SECONDS = 15;
 const TAIL_SECONDS = 2;
@@ -68,7 +69,20 @@ function playVoice(ctx, out, noise, ev, v) {
   o.connect(tail); o.start(t); o.stop(stopAt);
 }
 
-export async function renderLoop(song, genre, sampleRate = 44100) {
+// opts.only (rich engine only): array of voice names to leave audible; sidechain still follows every kick.
+async function renderRichLoop(song, genre, sampleRate, opts) {
+  const loopLen = LOOP_SECONDS * sampleRate;
+  const [l, r] = await renderRich({
+    events: buildEvents(song, genre), bpm: genre.bpm, params: genre.sound.rich,
+    sampleRate, loopSeconds: LOOP_SECONDS, only: opts.only ?? null,
+  });
+  const out = new AudioBuffer({ length: loopLen, numberOfChannels: 2, sampleRate });
+  out.copyToChannel(l, 0); out.copyToChannel(r, 1);
+  return out;
+}
+
+export async function renderLoop(song, genre, sampleRate = 44100, opts = {}) {
+  if (genre.sound?.engine === 'rich') return renderRichLoop(song, genre, sampleRate, opts);
   const loopLen = LOOP_SECONDS * sampleRate;
   const tailLen = TAIL_SECONDS * sampleRate;
   const ctx = new OfflineAudioContext(1, loopLen + tailLen, sampleRate);

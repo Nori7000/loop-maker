@@ -74,7 +74,28 @@ export const GENRES = [
       [min(0), maj(10), maj(8), maj(10)],
       [min(0), min(7), maj(8), maj(10)],
     ],
-    sound: { ...drums(), bass: voice('sawtooth', { gain: 0.4, decay: 0.2, lowpass: 700 }), chord: voice('sawtooth', { gain: 0.1, attack: 0.01, decay: 0.3, lowpass: 2200 }), lead: voice('sawtooth', { gain: 0.14, decay: 0.25, lowpass: 4000 }) },
+    // engine:'rich' -> public/src/synth/rich.js, driven by `rich`. The plain voice entries stay for validateGenre.
+    sound: {
+      ...drums(), bass: voice('sawtooth', { gain: 0.4, decay: 0.2, lowpass: 700 }), chord: voice('sawtooth', { gain: 0.1, attack: 0.01, decay: 0.3, lowpass: 2200 }), lead: voice('sawtooth', { gain: 0.14, decay: 0.25, lowpass: 4000 }),
+      engine: 'rich',
+      rich: {
+        tailSeconds: 4, masterGain: 0.65,
+        comp: { threshold: -16, knee: 10, ratio: 3, attack: 0.012, release: 0.2 },
+        kick: { gain: 1, f0: 150, f1: 45, sweep: 0.09, decay: 0.36, drive: 2.2, click: 0.35, clickHz: 2500, clickDur: 0.007 },
+        clap: { gain: 0.55, bandHz: 1500, q: 1.1, spacing: 0.01, decay: 0.16, bodyHz: 190, body: 0.35, bodyDecay: 0.09, send: 0.35 },
+        hat: { gain: 0.9, highpass: 6500, air: 6, closedDecay: 0.04, openDecay: 0.22, velocity: 0.35, width: 0.5 },
+        bass: { sawGain: 0.11, subGain: 0.34, q: 3, cutoffHi: 1400, cutoffLo: 220, filterDecay: 0.16, release: 0.06 },
+        chord: { holdMul: 1.8, voices: 5, detuneCents: 12, spread: 0.85, gain: 0.44, attack: 0.008, release: 0.28, q: 1.2, cutoffHi: 5200, cutoffLo: 1300, filterDecay: 0.4, send: 0.3 },
+        lead: { gain: 0.27, squareMix: 0.4, detuneCents: 8, spread: 0.35, attack: 0.005, release: 0.14, q: 2, cutoffHi: 5500, cutoffLo: 2400, filterDecay: 0.25, send: 0.22, delaySend: 0.5,
+          delay: { taps: 5, feedback: 0.35, level: 0.7, width: 0.8, lowpass: 3200, highpass: 300 } },
+        sidechain: {
+          chord: { depth: 0.2, hold: 0.03, recover: 0.27 },
+          bass: { depth: 0.12, hold: 0.025, recover: 0.2 },
+          lead: { depth: 0.55, hold: 0.02, recover: 0.2 },
+        },
+        reverb: { seconds: 1.8, decayDb: 60, lowpassHz: 6500, endLowpassHz: 1500, predelay: 0.014, highpass: 250, return: 0.9 },
+      },
+    },
     titleWords: words(
       { adj: ['ネオンの', 'フロアの', '加速する', 'レーザーの', 'ドロップの', '眠らない'], noun: ['クラブ', 'ビート', 'フェス', 'ダンスフロア', 'シンセ', '夜明け'] },
       { adj: ['Neon', 'Dancefloor', 'Accelerating', 'Laser', 'Drop', 'Sleepless'], noun: ['Club', 'Beat', 'Festival', 'Floor', 'Synth', 'Daybreak'] },
