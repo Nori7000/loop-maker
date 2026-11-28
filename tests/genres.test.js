@@ -2,16 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GENRES, getGenre, validateGenre, barsOf } from '../public/src/genres.js';
 
-test('launch genres are lofi, pop, chiptune, edm, hiphop, citypop in that order', () => {
-  assert.deepEqual(GENRES.map((g) => g.id), ['lofi', 'pop', 'chiptune', 'edm', 'hiphop', 'citypop']);
+test('genres are lofi, pop, edm, hiphop, citypop in that order (chiptune was dropped: too 8-bit)', () => {
+  assert.deepEqual(GENRES.map((g) => g.id), ['lofi', 'pop', 'edm', 'hiphop', 'citypop']);
 });
 
-test('exactly lofi, pop and chiptune are free', () => {
-  assert.deepEqual(GENRES.filter((g) => g.free).map((g) => g.id), ['lofi', 'pop', 'chiptune']);
+test('exactly lofi and pop are free', () => {
+  assert.deepEqual(GENRES.filter((g) => g.free).map((g) => g.id), ['lofi', 'pop']);
 });
 
-test('tempos are 64,128,128,128,64,96', () => {
-  assert.deepEqual(GENRES.map((g) => g.bpm), [64, 128, 128, 128, 64, 96]);
+test('tempos are 64,128,128,64,96', () => {
+  assert.deepEqual(GENRES.map((g) => g.bpm), [64, 128, 128, 64, 96]);
 });
 
 test('every genre passes validateGenre', () => {
@@ -62,6 +62,6 @@ test('getGenre throws for an unknown id', () => {
 
 test('each genre starts with its own photo jacket (no two genres share one) and white text', () => {
   assert.equal(new Set(GENRES.map((g) => g.jacket.image)).size, GENRES.length);
-  assert.deepEqual(Object.fromEntries(GENRES.map((g) => [g.id, g.jacket.image])), { lofi: 2, pop: 6, chiptune: 7, edm: 5, hiphop: 8, citypop: 0 });
+  assert.deepEqual(Object.fromEntries(GENRES.map((g) => [g.id, g.jacket.image])), { lofi: 2, pop: 6, edm: 5, hiphop: 8, citypop: 0 });
   for (const g of GENRES) assert.equal(g.jacket.textColor, 0);
 });

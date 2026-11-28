@@ -34,9 +34,9 @@ beforeEach(async () => {
 const open = (q = '?lang=en') => page.goto(`${server.url}/${q}`);
 const cell = (part, step) => page.locator(`[data-part="${part}"][data-step="${step}"]`);
 
-test('genre screen lists 6 genres; the 3 member genres are locked', async () => {
+test('genre screen lists 5 genres; the 3 member genres are locked', async () => {
   await open();
-  assert.equal(await page.locator('[data-genre]').count(), 6);
+  assert.equal(await page.locator('[data-genre]').count(), 5);
   const locked = await page.locator('[data-genre].locked').evaluateAll((els) => els.map((e) => e.dataset.genre));
   assert.deepEqual(locked, ['edm', 'hiphop', 'citypop']);
 });
@@ -99,7 +99,7 @@ test('a corrupt draft starts on the genre screen without errors', async () => {
   await open();
   await page.evaluate(() => localStorage.setItem('loopmaker.draft.v1', '{bad'));
   await open();
-  assert.equal(await page.locator('[data-genre]').count(), 6);
+  assert.equal(await page.locator('[data-genre]').count(), 5);
   assert.deepEqual(errors, []);
 });
 

@@ -84,7 +84,7 @@ test('setCell rejects out-of-range steps and values', () => {
 });
 
 test('buildEvents ignores a melody index past the genre scale instead of inventing a pitch', () => {
-  const g = getGenre('chiptune'); // 5-note scale
+  const g = getGenre('hiphop'); // 5-note scale
   const s = setCell(createEmptySong(g), 'melody', 0, 6);
   assert.deepEqual(buildEvents(s, g), []);
 });

@@ -67,25 +67,6 @@ export const GENRES = [
     },
   },
   {
-    id: 'chiptune', name: { ja: 'チップチューン', en: 'Chiptune' }, free: true, bpm: 128, keyMidi: 60,
-    scale: [0, 2, 4, 7, 9],
-    progressions: [
-      [maj(0), maj(7), min(9), maj(5)],
-      [maj(5), maj(7), min(4), min(9)],
-      [maj(0), maj(5), maj(7), maj(0)],
-    ],
-    sound: { ...drums('square'), bass: voice('triangle', { gain: 0.6, decay: 0.2 }), chord: voice('square', { gain: 0.07, attack: 0.002, decay: 0.12 }), lead: voice('square', { gain: 0.18, attack: 0.002, decay: 0.15 }) },
-    titleWords: words(
-      { adj: ['8ビットの', 'ピコピコの', 'ドットの', 'ゲームセンターの', 'ハイスコアの', 'コインの'], noun: ['ダンジョン', 'ステージ', 'ボス', 'カートリッジ', 'ピクセル', 'レベル'] },
-      { adj: ['8-bit', 'Beepy', 'Pixel', 'Arcade', 'High-score', 'Coin'], noun: ['Dungeon', 'Stage', 'Boss', 'Cartridge', 'Pixels', 'Level'] },
-    ),
-    jacket: { image: 7, textColor: 0 },
-    starter: {
-      drums: { kick: onoff('x... .... x... ....'), snare: onoff('.... x... .... x...'), hat: onoff('x.x. x.x. x.x. x.x.') },
-      bass: nums('0.0. 0.0. 0.0. 0.0.'), chords: onoff('x.x. x.x. x.x. x.x.'), melody: nums('4.2. 3.1. 4.2. 0...'),
-    },
-  },
-  {
     id: 'edm', name: { ja: 'EDM / ハウス', en: 'EDM / House' }, free: false, bpm: 128, keyMidi: 57,
     scale: [0, 2, 3, 5, 7, 8, 10],
     progressions: [
