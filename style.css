@@ -1,0 +1,27 @@
+:root { color-scheme: dark; --bg:#12131a; --panel:#1d1f2b; --fg:#f4f4f8; --accent:#7cf; --on:#f2c14e; --line:#343750; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 system-ui, -apple-system, "Hiragino Sans", sans-serif; }
+#app { max-width: 480px; margin: 0 auto; padding: 8px 8px 40px; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 8px; }
+h1 { margin: 0; font-size: 20px; } h2, h3 { margin: 16px 4px 8px; font-size: 16px; }
+button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; }
+button.primary { background: var(--accent); color: #012; border-color: var(--accent); font-weight: 700; }
+button:disabled { opacity: .4; }
+button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.genre-list { display: grid; gap: 8px; }
+.genre-btn { display: flex; justify-content: space-between; align-items: center; text-align: left; padding: 12px 16px; min-height: 56px; }
+.genre-btn.locked { opacity: .65; } .genre-bpm { opacity: .6; font-size: 13px; }
+.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 4px; }
+.bar > .primary { flex: 1; }
+.part { margin: 6px 0; } .part-label { font-size: 13px; opacity: .7; padding: 0 4px 2px; }
+.cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 0 2px; }
+.cell { min-height: 44px; padding: 0; font-size: 13px; border-radius: 8px; background: var(--panel); }
+.cell.beat { background: #262941; }
+.cell.on { background: var(--on); color: #221; border-color: var(--on); font-weight: 700; }
+.cell.playhead { outline: 2px solid var(--accent); outline-offset: -2px; }
+.jt canvas { display: block; margin: 8px auto; border-radius: 12px; max-width: 100%; }
+.swatches button { width: 44px; border-width: 3px; padding: 0; }
+#title-input { width: 100%; min-height: 44px; margin: 4px 0; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; }
+#title-text { flex: 1; margin: 0; font-weight: 700; }
+#export-hint { width: 100%; margin: 0; opacity: .7; font-size: 14px; } [hidden] { display: none !important; }
+.prompt { position: fixed; left: 8px; right: 8px; bottom: 8px; max-width: 464px; margin: 0 auto; padding: 16px; background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; }

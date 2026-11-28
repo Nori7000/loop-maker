@@ -1,0 +1,218 @@
+import { L, getLang, setLang } from './i18n.js';
+import { GENRES, getGenre, barsOf } from './genres.js';
+import { createStarterSong, createEmptySong, randomizeSong, setCell, isEmpty, STEPS } from './song.js';
+import { renderLoop, createPlayer } from './audio.js';
+import { isGenreUnlocked } from './access.js';
+import { loadDraft, saveDraft } from './storage.js';
+import { drawJacket, JACKET_PATTERNS, JACKET_COLORS, recommendedJacket } from './jacket.js';
+import { generateTitle, TITLE_MAX } from './titles.js';
+
+const PARTS = [
+  { id: 'kick', ja: 'キック', en: 'Kick' },
+  { id: 'snare', ja: 'スネア', en: 'Snare' },
+  { id: 'hat', ja: 'ハイハット', en: 'Hi-hat' },
+  { id: 'bass', ja: 'ベース', en: 'Bass' },
+  { id: 'chords', ja: 'コード', en: 'Chords' },
+  { id: 'melody', ja: 'メロディ', en: 'Melody' },
+];
+const BASS_LABEL = ['R', '5', '8'];
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) el.append(kid);
+  return el;
+}
+
+const getCell = (song, part, step) => (part === 'kick' || part === 'snare' || part === 'hat' ? song.drums[part][step] : song[part][step]);
+const clamp20 = (s) => Array.from(s).slice(0, TITLE_MAX).join('');
+
+export function createApp(root, options = {}) {
+  const getEntitlement = options.getEntitlement ?? (async () => ({ member: false }));
+  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, playing: false };
+  let ctx = null;
+  let player = null;
+  let rebuildTimer = null;
+  let raf = 0;
+
+  const genreOf = () => getGenre(state.draft.song.genreId);
+  const persist = () => saveDraft(state.draft);
+
+  function newDraft(genre) {
+    return {
+      song: createStarterSong(genre),
+      jacket: recommendedJacket(genre),
+      title: { mode: 'random', text: generateTitle(genre, getLang(), Math.random) },
+    };
+  }
+
+  function ensurePlayer() {
+    if (!ctx) {
+      ctx = new AudioContext({ sampleRate: 44100 });
+      player = createPlayer(ctx);
+    }
+    return player;
+  }
+
+  async function playNow() {
+    const p = ensurePlayer();
+    const buf = await renderLoop(state.draft.song, genreOf());
+    await p.start(buf);
+    state.playing = true;
+    tick();
+  }
+
+  function stopNow() {
+    clearTimeout(rebuildTimer);
+    player?.stop();
+    state.playing = false;
+    cancelAnimationFrame(raf);
+    root.querySelectorAll('.playhead').forEach((c) => c.classList.remove('playhead'));
+  }
+
+  function tick() {
+    cancelAnimationFrame(raf);
+    if (!state.playing || !player?.playing) return;
+    const step = Math.floor(player.position() * barsOf(genreOf()) * STEPS) % STEPS;
+    root.querySelectorAll('.cell').forEach((c) => c.classList.toggle('playhead', Number(c.dataset.step) === step));
+    raf = requestAnimationFrame(tick);
+  }
+
+  function onSongChanged() {
+    persist();
+    if (state.playing) {
+      clearTimeout(rebuildTimer);
+      rebuildTimer = setTimeout(playNow, 250);
+    }
+    render();
+  }
+
+  function cycle(part, step) {
+    const song = state.draft.song;
+    const cur = getCell(song, part, step);
+    let next;
+    if (part === 'bass') next = cur === null ? 0 : cur >= 2 ? null : cur + 1;
+    else if (part === 'melody') next = cur === null ? 0 : cur + 1 >= genreOf().scale.length ? null : cur + 1;
+    else next = !cur;
+    state.draft = { ...state.draft, song: setCell(song, part, step, next) };
+    onSongChanged();
+  }
+
+  function cellLabel(part, v) {
+    if (part === 'bass') return v === null ? '' : BASS_LABEL[v];
+    if (part === 'melody') return v === null ? '' : String(v + 1);
+    return '';
+  }
+
+  function renderGenres() {
+    return h('section', { id: 'genres' },
+      h('h2', {}, L('ジャンルをえらぶ', 'Pick a genre')),
+      h('div', { class: 'genre-list' }, GENRES.map((g) => {
+        const locked = !isGenreUnlocked(g, state.entitlement);
+        return h('button', {
+          class: `genre-btn${locked ? ' locked' : ''}`, 'data-genre': g.id,
+          onclick: () => {
+            if (locked) { state.prompt = true; render(); return; }
+            if (state.draft?.song.genreId !== g.id) state.draft = newDraft(g);
+            persist();
+            state.screen = 'editor';
+            render();
+          },
+        }, h('span', { class: 'genre-name' }, `${locked ? '🔒 ' : ''}${L(g.name.ja, g.name.en)}`), h('span', { class: 'genre-bpm' }, `${g.bpm} BPM`));
+      })));
+  }
+
+  function renderPrompt() {
+    return h('div', { id: 'member-prompt', class: 'prompt', role: 'dialog' },
+      h('p', {}, L('このジャンルは月額会員のみ。会員になるとすべてのジャンルが使えます。', 'This genre is for members. Join to unlock every genre.')),
+      h('button', { id: 'member-close', onclick: () => { state.prompt = false; render(); } }, L('とじる', 'Close')));
+  }
+
+  function renderEditor() {
+    const g = genreOf();
+    const song = state.draft.song;
+    const empty = isEmpty(song);
+    const rows = PARTS.map((p) => h('div', { class: 'part' },
+      h('div', { class: 'part-label' }, L(p.ja, p.en)),
+      h('div', { class: 'cells' }, Array.from({ length: STEPS }, (_, i) => {
+        const v = getCell(song, p.id, i);
+        const on = v !== null && v !== false;
+        return h('button', {
+          class: `cell${on ? ' on' : ''}${i % 4 === 0 ? ' beat' : ''}`, 'data-part': p.id, 'data-step': String(i),
+          'data-value': on ? (typeof v === 'number' ? String(v) : 'on') : '',
+          'aria-label': `${p.en} ${i + 1}`, onclick: () => cycle(p.id, i),
+        }, cellLabel(p.id, v));
+      }))));
+    return h('section', { id: 'editor' },
+      h('div', { class: 'bar' },
+        h('button', { id: 'back', onclick: () => { stopNow(); state.screen = 'genre'; render(); } }, L('← ジャンル', '← Genres')),
+        h('strong', {}, `${L(g.name.ja, g.name.en)} · ${g.bpm} BPM`)),
+      h('div', { class: 'bar' },
+        h('button', { id: 'play', class: 'primary', onclick: () => (state.playing ? (stopNow(), render()) : playNow().then(render)) },
+          state.playing ? L('■ とめる', '■ Stop') : L('▶ さいせい', '▶ Play')),
+        h('button', { id: 'random', onclick: () => { state.draft = { ...state.draft, song: randomizeSong(g, Math.random) }; onSongChanged(); } }, L('おまかせ', 'Surprise me')),
+        h('button', { id: 'clear', onclick: () => { state.draft = { ...state.draft, song: { ...createEmptySong(g), progression: song.progression } }; onSongChanged(); } }, L('ぜんぶ消す', 'Clear'))),
+      h('div', { class: 'bar progressions' }, g.progressions.map((_, i) => h('button', {
+        'data-progression': String(i), 'aria-pressed': String(song.progression === i),
+        onclick: () => { state.draft = { ...state.draft, song: { ...song, progression: i } }; onSongChanged(); },
+      }, `${L('コード進行', 'Chords')} ${String.fromCharCode(65 + i)}`))),
+      rows,
+      renderJacketTitle(),
+      h('div', { class: 'bar export' },
+        h('button', { id: 'export-btn', class: 'primary', disabled: empty, onclick: () => options.onExport?.(state.draft) }, L('動画を作る', 'Make video')),
+        h('p', { id: 'export-hint', hidden: !empty }, L('マスをポチポチして曲を作ろう', 'Tap some cells to make a song'))));
+  }
+
+  function renderJacketTitle() {
+    const d = state.draft;
+    const canvas = h('canvas', { id: 'jacket-preview', width: '240', height: '240' });
+    const paint = () => drawJacket(canvas.getContext('2d'), 240, state.draft.jacket);
+    queueMicrotask(paint);
+    const pick = (patch) => { state.draft = { ...state.draft, jacket: { ...state.draft.jacket, ...patch } }; persist(); render(); };
+    const g = genreOf();
+    const setTitle = (patch) => { state.draft = { ...state.draft, title: { ...state.draft.title, ...patch } }; persist(); };
+    const titleText = h('p', { id: 'title-text' }, d.title.text);
+    return h('div', { class: 'jt' },
+      h('h3', {}, L('ジャケット', 'Jacket')),
+      canvas,
+      h('div', { class: 'bar' }, JACKET_PATTERNS.map((_, i) => h('button', {
+        'data-jacket-pattern': String(i), 'aria-pressed': String(d.jacket.pattern === i), onclick: () => pick({ pattern: i }),
+      }, String(i + 1)))),
+      h('div', { class: 'bar swatches' }, JACKET_COLORS.map((c, i) => h('button', {
+        'data-jacket-color': String(i), 'aria-pressed': String(d.jacket.color === i), 'aria-label': c.id,
+        style: `background:${c.bg};border-color:${c.fg}`, onclick: () => pick({ color: i }),
+      }))),
+      h('h3', {}, L('タイトル', 'Title')),
+      h('div', { class: 'bar' },
+        h('button', { id: 'title-mode-own', 'aria-pressed': String(d.title.mode === 'own'), onclick: () => { setTitle({ mode: 'own' }); render(); } }, L('自分で付ける', 'Write my own')),
+        h('button', { id: 'title-mode-random', 'aria-pressed': String(d.title.mode === 'random'), onclick: () => { setTitle({ mode: 'random', text: generateTitle(g, getLang(), Math.random) }); render(); } }, L('おまかせ', 'Random'))),
+      d.title.mode === 'own'
+        ? h('input', { id: 'title-input', type: 'text', value: d.title.text, placeholder: L('タイトル', 'Title'), 'aria-label': L('タイトル', 'Title'), oninput: (e) => { const v = clamp20(e.target.value); if (v !== e.target.value) e.target.value = v; setTitle({ text: v }); } })
+        : h('div', { class: 'bar' }, titleText, h('button', { id: 'title-reroll', onclick: () => { setTitle({ text: generateTitle(g, getLang(), Math.random) }); render(); } }, L('引き直す', 'Reroll'))));
+  }
+
+  function render() {
+    const focusId = document.activeElement?.id;
+    root.replaceChildren(
+      h('header', {}, h('h1', {}, 'LoopMaker'), h('button', { id: 'lang-toggle', onclick: () => { setLang(getLang() === 'ja' ? 'en' : 'ja'); render(); } }, getLang() === 'ja' ? 'EN' : '日本語')),
+      state.screen === 'editor' && state.draft ? renderEditor() : renderGenres(),
+      state.prompt ? renderPrompt() : '');
+    if (focusId === 'title-input') document.getElementById('title-input')?.focus();
+    if (state.playing) tick();
+  }
+
+  function start() {
+    const saved = loadDraft();
+    if (saved) { state.draft = saved; state.screen = 'editor'; }
+    render();
+    getEntitlement().then((e) => { state.entitlement = { member: Boolean(e?.member) }; render(); }).catch(() => {});
+  }
+
+  start();
+  return { state, render };
+}
