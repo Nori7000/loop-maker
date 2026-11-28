@@ -1,7 +1,7 @@
 import { L, getLang, setLang } from './i18n.js';
 import { GENRES, getGenre, barsOf } from './genres.js';
 import { createStarterSong, createEmptySong, randomizeSong, setCell, isEmpty, STEPS } from './song.js';
-import { renderLoop, createPlayer } from './audio.js';
+import { renderLoop, createPlayer, prepareGenre } from './audio.js';
 import { isGenreUnlocked } from './access.js';
 import { loadDraft, saveDraft } from './storage.js';
 import { drawJacket, preloadJackets, JACKET_IMAGES, TEXT_COLORS, recommendedJacket } from './jacket.js';
@@ -220,6 +220,7 @@ export function createApp(root, options = {}) {
             if (locked) { state.prompt = true; render(); return; }
             if (state.draft?.song.genreId !== g.id) state.draft = newDraft(g);
             persist();
+            prepareGenre(g); // preload samples so the first Play is quicker
             state.screen = 'editor';
             render();
           },
@@ -346,7 +347,8 @@ export function createApp(root, options = {}) {
     root.replaceChildren(
       h('header', {}, h('h1', {}, 'LoopMaker'), state.entitlement.member ? h('button', { id: 'manage-btn', onclick: onManage }, L('会員の管理・解約', 'Manage subscription')) : '', h('button', { id: 'lang-toggle', onclick: () => { setLang(getLang() === 'ja' ? 'en' : 'ja'); render(); } }, getLang() === 'ja' ? 'EN' : '日本語')),
       state.screen === 'editor' && state.draft ? renderEditor() : renderGenres(),
-      state.prompt ? renderPrompt() : '');
+      state.prompt ? renderPrompt() : '',
+      h('footer', { style: 'text-align:center;padding:20px 8px 28px;font-size:13px' }, h('a', { id: 'credits-link', href: '/credits.html', style: 'color:var(--accent)' }, L('クレジット', 'Credits'))));
     if (focusId === 'title-input') document.getElementById('title-input')?.focus();
     if (state.playing) tick();
   }
@@ -366,7 +368,7 @@ export function createApp(root, options = {}) {
   function start() {
     billing.consumeLoginRedirect(); // back from the magic-link mail: keep the session, clean the URL
     const saved = loadDraft();
-    if (saved) { state.draft = saved; state.screen = 'editor'; }
+    if (saved) { state.draft = saved; state.screen = 'editor'; prepareGenre(genreOf()); }
     const params = new URLSearchParams(globalThis.location?.search ?? '');
     const back = params.get('checkout');
     if (back) {

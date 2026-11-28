@@ -114,7 +114,39 @@ export const GENRES = [
       [min(0), min(5), min(0), maj(10)],
       [min(0), maj(8), min(0), min(7)],
     ],
-    sound: { ...drums(), bass: voice('sine', { gain: 0.8, decay: 0.6 }), chord: voice('triangle', { gain: 0.14, attack: 0.02, decay: 0.8, lowpass: 1200 }), lead: voice('triangle', { gain: 0.25, decay: 0.4 }) },
+    // engine:'rich' with real samples (FluidR3 GM, CC BY 3.0: public/audio/fluidr3, credits.html) for chords and lead,
+    // an 808 with saturated harmonics for small speakers, swung 16ths and a vinyl bed. The synth params under
+    // rich.chord / rich.lead are the fallback when the samples cannot be loaded.
+    sound: {
+      ...drums(), bass: voice('sine', { gain: 0.8, decay: 0.6 }), chord: voice('triangle', { gain: 0.14, attack: 0.02, decay: 0.8, lowpass: 1200 }), lead: voice('triangle', { gain: 0.25, decay: 0.4 }),
+      engine: 'rich',
+      rich: {
+        tailSeconds: 3, masterGain: 0.7, swing: 0.58, humanize: { snareLag: 0.008 },
+        comp: { threshold: -18, knee: 8, ratio: 4, attack: 0.01, release: 0.18 },
+        kick: { gain: 1.3, f0: 170, f1: 50, sweep: 0.07, decay: 0.5, drive: 4.5, bias: 0.25, click: 0.25, clickHz: 2200, clickDur: 0.006 },
+        clap: { gain: 0.6, bandHz: 1300, q: 0.9, spacing: 0.011, decay: 0.14, bodyHz: 200, body: 0.2, bodyDecay: 0.08, send: 0.25 },
+        snare: { gain: 1.5, send: 0.3, ghost: 0.35, toneHz: 185, tone: 0.55, toneDecay: 0.14, bodyLow: 900, bodyHigh: 8000, body: 0.6, noiseDecay: 0.2, crackHz: 3500, crack: 0.5, crackDecay: 0.04 },
+        hat: { gain: 0.6, highpass: 5500, air: 4, closedDecay: 0.035, openDecay: 0.25, velocity: 0.45, width: 0.4, openSteps: [14], accent: 0.7, choke: true },
+        bass: { type: '808', transpose: -12, subGain: 0.65, drive: 12, harmHp: 200, harmLp: 1800, harmGain: 1.4, gritGain: 0.2, gritLp: 900, attack: 0.004, sustain: 0.12, decayTau: 0.3, releaseTau: 0.09, holdMul: 1.9, glide: 1.35, glideTime: 0.035 },
+        chord: {
+          holdMul: 1.7, voices: 3, detuneCents: 7, spread: 0.5, gain: 0.3, attack: 0.01, release: 0.4, q: 0.8, cutoffHi: 2200, cutoffLo: 700, filterDecay: 0.6, send: 0.2,
+          sampler: { set: 'electric_piano_1', gain: 0.9, drive: 1.6, highpass: 140, lowpass: 3800, attack: 0.004, release: 0.45, holdMul: 1.7, detune: 5, spread: 0.5 },
+        },
+        lead: {
+          gain: 0.2, squareMix: 0.2, detuneCents: 6, spread: 0.3, attack: 0.008, release: 0.25, q: 1, cutoffHi: 3000, cutoffLo: 1200, filterDecay: 0.3, send: 0.25, delaySend: 0.25,
+          delay: { taps: 4, feedback: 0.4, level: 0.6, width: 0.6, lowpass: 2800, highpass: 400 },
+          sampler: { set: 'vibraphone', gain: 2.2, drive: 1.3, highpass: 250, lowpass: 5000, attack: 0.003, release: 0.5, holdMul: 1.6, detune: 4, spread: 0.2 },
+        },
+        sidechain: {
+          chord: { depth: 0.75, hold: 0.03, recover: 0.2 },
+          bass: { depth: 0.3, hold: 0.05, recover: 0.2 },
+          lead: { depth: 0.85, hold: 0.03, recover: 0.2 },
+        },
+        reverb: { seconds: 2, decayDb: 60, lowpassHz: 5500, endLowpassHz: 1500, predelay: 0.02, highpass: 300, return: 0.8 },
+        drumReverb: { seconds: 0.55, decayDb: 55, lowpassHz: 7000, endLowpassHz: 3000, predelay: 0.004, highpass: 350, return: 0.8 },
+        vinyl: { hiss: 0.0035, hissHz: 6500, hissLowHz: 500, crackleRate: 14, crackle: 0.05 },
+      },
+    },
     titleWords: words(
       { adj: ['ストリートの', 'ブルックリンの', 'ゴールドの', 'ダートな', 'ストイックな', '真夜中の'], noun: ['サイファー', 'ブロック', 'ターンテーブル', 'フロウ', 'ネオン街', 'ルーフトップ'] },
       { adj: ['Street', 'Brooklyn', 'Golden', 'Dirty', 'Stoic', 'After-hours'], noun: ['Cypher', 'Block', 'Turntable', 'Flow', 'Boulevard', 'Rooftop'] },
