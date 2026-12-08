@@ -65,3 +65,8 @@ test('each genre starts with its own photo jacket (no two genres share one) and 
   assert.deepEqual(Object.fromEntries(GENRES.map((g) => [g.id, g.jacket.image])), { lofi: 2, pop: 6, edm: 5, hiphop: 8, citypop: 0 });
   for (const g of GENRES) assert.equal(g.jacket.textColor, 0);
 });
+
+test('only hip-hop uses recorded loops for now; every other genre is a sequencer genre', () => {
+  assert.deepEqual(GENRES.filter((g) => g.engine === 'loops').map((g) => g.id), ['hiphop']);
+  assert.ok(GENRES.every((g) => g.engine === undefined || ['sequencer', 'loops'].includes(g.engine)));
+});

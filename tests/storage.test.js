@@ -63,3 +63,38 @@ test('loadDraft returns null and saveDraft does not throw when localStorage thro
   assert.equal(loadDraft(), null);
   assert.doesNotThrow(() => saveDraft(draft()));
 });
+
+const mixDraft = () => ({
+  genreId: 'hiphop',
+  mix: { drums: 'd1', bass: 'b2', keys: null, lead: 'l3' },
+  jacket: { image: 2, textColor: 0 },
+  title: { mode: 'random', text: 'Dusty Keys' },
+});
+
+test('a loop-mixer draft (genreId + mix, no song) round-trips', () => {
+  saveDraft(mixDraft());
+  assert.deepEqual(loadDraft(), mixDraft());
+});
+
+test('a draft must have exactly one of song or mix', () => {
+  const both = { ...mixDraft(), song: createStarterSong(getGenre('hiphop')) };
+  store.set(DRAFT_KEY, JSON.stringify(both));
+  assert.equal(loadDraft(), null);
+  const neither = mixDraft(); delete neither.mix;
+  store.set(DRAFT_KEY, JSON.stringify(neither));
+  assert.equal(loadDraft(), null);
+});
+
+test('a mix draft needs a genre that uses loops, and a well-formed mix', () => {
+  for (const bad of [
+    { ...mixDraft(), genreId: 'lofi' }, // lofi is a sequencer genre
+    { ...mixDraft(), genreId: 'nope' },
+    { ...mixDraft(), genreId: undefined },
+    { ...mixDraft(), mix: { drums: 'd1', bass: null, keys: null } }, // part missing
+    { ...mixDraft(), mix: { drums: 'd1', bass: null, keys: null, lead: 5 } },
+    { ...mixDraft(), mix: { drums: 'd1', bass: null, keys: null, lead: null, extra: 'x' } },
+  ]) {
+    store.set(DRAFT_KEY, JSON.stringify(bad));
+    assert.equal(loadDraft(), null, JSON.stringify(bad.mix) + bad.genreId);
+  }
+});

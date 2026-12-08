@@ -10,6 +10,9 @@ import { drawFrame } from './videoFrame.js';
 import { shareVideo, saveVideo } from './share.js';
 import { WATERMARK_FOR_FREE, PRICE_JPY, UNLOCK_ALL_GENRES } from '../config.js';
 import * as billing from './billing.js';
+import { PARTS as MIX_PARTS, defaultMix, randomMix, isValidMix } from './loops/manifest.js';
+import { loadManifest } from './loops/loader.js';
+import { createMixer, renderMix } from './loops/mixer.js';
 
 const PARTS = [
   { id: 'kick', ja: 'キック', en: 'Kick' },
@@ -51,8 +54,11 @@ export function createApp(root, options = {}) {
   let player = null;
   let rebuildTimer = null;
   let raf = 0;
+  let mixer = null; // loops genres: the live mixer
+  let manifest = null; // loops genres: the open genre's manifest
 
-  const genreOf = () => getGenre(state.draft.song.genreId);
+  const draftGenreId = (d) => (d.mix ? d.genreId : d.song.genreId);
+  const genreOf = () => getGenre(draftGenreId(state.draft));
   const persist = () => {
     saveDraft(state.draft);
     if (state.export && state.export.phase !== 'working') state.export = null; // the video no longer matches the draft
@@ -68,7 +74,7 @@ export function createApp(root, options = {}) {
     render();
     try {
       await preloadJackets(); // the video frame needs the decoded photo
-      const audio = await renderLoop(draft.song, genre);
+      const audio = draft.mix ? await renderMix(genre.id, draft.mix) : await renderLoop(draft.song, genre);
       const title = resolveTitle(draft.title, genre, getLang(), Math.random);
       const watermark = WATERMARK_FOR_FREE && !state.entitlement.member;
       const blob = await exportVideo({
@@ -164,11 +170,33 @@ export function createApp(root, options = {}) {
     tick();
   }
 
+  async function playMix() {
+    ensurePlayer(); // the AudioContext is created and resumed inside the tap
+    ctx.resume?.();
+    const mine = ++playRequest;
+    state.rendering = true; render();
+    mixer ??= createMixer(ctx);
+    try {
+      await mixer.load(draftGenreId(state.draft));
+      await mixer.setMix(state.draft.mix);
+      if (mine !== playRequest) return;
+      await mixer.start();
+      if (mine !== playRequest) { mixer.stop(); return; }
+      state.rendering = false;
+      state.playing = true;
+      tick();
+    } catch (e) {
+      if (mine === playRequest) { state.rendering = false; render(); }
+      throw e;
+    }
+  }
+
   function stopNow() {
     playRequest++;
     state.rendering = false;
     clearTimeout(rebuildTimer);
     player?.stop();
+    mixer?.stop();
     state.playing = false;
     cancelAnimationFrame(raf);
     root.querySelectorAll('.playhead').forEach((c) => c.classList.remove('playhead'));
@@ -176,6 +204,13 @@ export function createApp(root, options = {}) {
 
   function tick() {
     cancelAnimationFrame(raf);
+    if (state.draft?.mix) {
+      if (!state.playing || !mixer?.playing) return;
+      const bar = document.getElementById('loop-progress');
+      if (bar) bar.value = mixer.position();
+      raf = requestAnimationFrame(tick);
+      return;
+    }
     if (!state.playing || !player?.playing) return;
     const step = Math.floor(player.position() * barsOf(genreOf()) * STEPS) % STEPS;
     root.querySelectorAll('.cell').forEach((c) => c.classList.toggle('playhead', Number(c.dataset.step) === step));
@@ -218,11 +253,7 @@ export function createApp(root, options = {}) {
           class: `genre-btn${locked ? ' locked' : ''}`, 'data-genre': g.id,
           onclick: () => {
             if (locked) { state.prompt = true; render(); return; }
-            if (state.draft?.song.genreId !== g.id) state.draft = newDraft(g);
-            persist();
-            prepareGenre(g); // preload samples so the first Play is quicker
-            state.screen = 'editor';
-            render();
+            openGenre(g);
           },
         }, h('span', { class: 'genre-name' }, `${locked ? '🔒 ' : ''}${L(g.name.ja, g.name.en)}`), h('span', { class: 'genre-bpm' }, `${g.bpm} BPM`));
       })));
@@ -278,7 +309,78 @@ export function createApp(root, options = {}) {
       h('button', { id: 'member-close', onclick: () => { state.prompt = false; state.notice = ''; render(); } }, L('とじる', 'Close')));
   }
 
+  function playButton() {
+    return h('button', {
+      id: 'play', class: 'primary', disabled: state.rendering, 'aria-busy': state.rendering ? 'true' : false,
+      onclick: () => (state.playing ? (stopNow(), render()) : (state.draft.mix ? playMix() : playNow()).then(render)),
+    }, state.rendering ? L('音を作っています…', 'Preparing sound…') : state.playing ? L('■ とめる', '■ Stop') : L('▶ さいせい', '▶ Play'));
+  }
+
+  const MIX_LABEL = { drums: ['ドラム', 'Drums'], bass: ['ベース', 'Bass'], keys: ['キーボード', 'Keys'], lead: ['リード', 'Lead'] };
+
+  function onMixChanged() {
+    persist();
+    if (state.playing) mixer?.setMix(state.draft.mix); // takes effect at the next bar line
+    render();
+  }
+
+  function pickVariant(part, id) {
+    state.draft = { ...state.draft, mix: { ...state.draft.mix, [part]: id === 'none' ? null : id } };
+    onMixChanged();
+  }
+
+  function renderMixer() {
+    const g = genreOf();
+    const mix = state.draft.mix;
+    const empty = MIX_PARTS.every((p) => mix[p] === null);
+    const chip = (part, id, label) => h('button', { class: 'chip', 'data-variant': id, 'aria-pressed': String((mix[part] ?? 'none') === id), onclick: () => pickVariant(part, id) }, label);
+    return h('section', { id: 'mixer' },
+      h('div', { class: 'bar' },
+        h('button', { id: 'back', onclick: () => { stopNow(); state.screen = 'genre'; render(); } }, L('← ジャンル', '← Genres')),
+        h('strong', {}, `${L(g.name.ja, g.name.en)} · ${g.bpm} BPM`)),
+      h('div', { class: 'bar' },
+        playButton(),
+        h('button', { id: 'mix-random', onclick: () => { state.draft = { ...state.draft, mix: randomMix(manifest, Math.random) }; onMixChanged(); } }, L('おまかせ', 'Surprise me'))),
+      h('progress', { id: 'loop-progress', max: '1', value: '0' }),
+      MIX_PARTS.map((part) => h('div', { class: 'part', 'data-mix-part': part },
+        h('div', { class: 'part-label' }, L(MIX_LABEL[part][0], MIX_LABEL[part][1])),
+        h('div', { class: 'chips' },
+          manifest.parts[part].map((v) => chip(part, v.id, L(v.label.ja, v.label.en))),
+          chip(part, 'none', L('なし', 'None'))))),
+      renderJacketTitle(),
+      renderExport(empty));
+  }
+
+  function newMixDraft(genre, m, prev) {
+    return {
+      genreId: genre.id, mix: defaultMix(m),
+      jacket: prev?.jacket ?? recommendedJacket(genre),
+      title: prev?.title ?? { mode: 'random', text: generateTitle(genre, getLang(), Math.random) },
+    };
+  }
+
+  // Opens a genre's editor. Loops genres need their manifest; if it cannot be loaded the step sequencer is used instead.
+  async function openGenre(g) {
+    const same = state.draft && draftGenreId(state.draft) === g.id;
+    manifest = null;
+    if (g.engine === 'loops') {
+      const m = await loadManifest(g.id);
+      if (m) {
+        manifest = m;
+        state.draft = same && state.draft.mix ? { ...state.draft, mix: isValidMix(m, state.draft.mix) ? state.draft.mix : defaultMix(m) } : newMixDraft(g, m, same ? state.draft : null);
+      }
+    }
+    if (!manifest) {
+      if (!(same && state.draft.song)) state.draft = newDraft(g);
+      prepareGenre(g); // preload samples so the first Play is quicker
+    }
+    persist();
+    state.screen = 'editor';
+    render();
+  }
+
   function renderEditor() {
+    if (state.draft.mix) return renderMixer();
     const g = genreOf();
     const song = state.draft.song;
     const empty = isEmpty(song);
@@ -298,10 +400,7 @@ export function createApp(root, options = {}) {
         h('button', { id: 'back', onclick: () => { stopNow(); state.screen = 'genre'; render(); } }, L('← ジャンル', '← Genres')),
         h('strong', {}, `${L(g.name.ja, g.name.en)} · ${g.bpm} BPM`)),
       h('div', { class: 'bar' },
-        h('button', {
-          id: 'play', class: 'primary', disabled: state.rendering, 'aria-busy': state.rendering ? 'true' : false,
-          onclick: () => (state.playing ? (stopNow(), render()) : playNow().then(render)),
-        }, state.rendering ? L('音を作っています…', 'Preparing sound…') : state.playing ? L('■ とめる', '■ Stop') : L('▶ さいせい', '▶ Play')),
+        playButton(),
         h('button', { id: 'random', onclick: () => { state.draft = { ...state.draft, song: randomizeSong(g, Math.random) }; onSongChanged(); } }, L('おまかせ', 'Surprise me')),
         h('button', { id: 'clear', onclick: () => { state.draft = { ...state.draft, song: { ...createEmptySong(g), progression: song.progression } }; onSongChanged(); } }, L('ぜんぶ消す', 'Clear'))),
       h('div', { class: 'bar progressions' }, g.progressions.map((_, i) => h('button', {
@@ -365,10 +464,32 @@ export function createApp(root, options = {}) {
     }
   }
 
+  async function hydrateLoopsDraft(saved) {
+    const gid = draftGenreId(saved);
+    const g = getGenre(gid);
+    const m = await loadManifest(gid);
+    if (m) {
+      manifest = m;
+      state.draft = saved.mix
+        ? { ...saved, mix: isValidMix(m, saved.mix) ? saved.mix : defaultMix(m) }
+        : newMixDraft(g, m, saved); // an old step-sequencer draft keeps its jacket and title
+      persist();
+    } else if (saved.song) {
+      state.draft = saved; // no manifest: keep working in the step sequencer
+      prepareGenre(g);
+    } else return; // a mix draft without its manifest cannot be shown
+    state.screen = 'editor';
+    render();
+  }
+
   function start() {
     billing.consumeLoginRedirect(); // back from the magic-link mail: keep the session, clean the URL
     const saved = loadDraft();
-    if (saved) { state.draft = saved; state.screen = 'editor'; prepareGenre(genreOf()); }
+    if (saved) {
+      const gid = draftGenreId(saved);
+      if (getGenre(gid).engine === 'loops') hydrateLoopsDraft(saved); // needs the manifest: finishes asynchronously
+      else if (saved.song) { state.draft = saved; state.screen = 'editor'; prepareGenre(genreOf()); }
+    }
     const params = new URLSearchParams(globalThis.location?.search ?? '');
     const back = params.get('checkout');
     if (back) {

@@ -108,6 +108,7 @@ export const GENRES = [
   },
   {
     id: 'hiphop', name: { ja: 'ヒップホップ', en: 'Hip-hop' }, free: false, bpm: 64, keyMidi: 55,
+    engine: 'loops', // recorded loops in public/audio/loops/hiphop; the step sequencer below is the fallback
     scale: [0, 3, 5, 7, 10],
     progressions: [
       [min(0), min(0), maj(8), maj(10)],
