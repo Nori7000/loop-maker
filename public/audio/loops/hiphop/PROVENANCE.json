@@ -1,0 +1,137 @@
+{
+  "note": "Placeholder loops rendered from LoopMaker's own engine. No third-party audio.",
+  "entries": [
+    {
+      "file": "drums-1.mp3",
+      "part": "drums",
+      "variant": "d1",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 106,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:24:49.139Z"
+    },
+    {
+      "file": "drums-2.mp3",
+      "part": "drums",
+      "variant": "d2",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 207,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:24:50.703Z"
+    },
+    {
+      "file": "drums-3.mp3",
+      "part": "drums",
+      "variant": "d3",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 308,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:24:52.538Z"
+    },
+    {
+      "file": "bass-1.mp3",
+      "part": "bass",
+      "variant": "b1",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 105,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:24:54.455Z"
+    },
+    {
+      "file": "bass-2.mp3",
+      "part": "bass",
+      "variant": "b2",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 206,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:24:56.431Z"
+    },
+    {
+      "file": "bass-3.mp3",
+      "part": "bass",
+      "variant": "b3",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 307,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:24:58.120Z"
+    },
+    {
+      "file": "keys-1.mp3",
+      "part": "keys",
+      "variant": "k1",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 105,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:25:00.514Z"
+    },
+    {
+      "file": "keys-2.mp3",
+      "part": "keys",
+      "variant": "k2",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 206,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:25:02.791Z"
+    },
+    {
+      "file": "keys-3.mp3",
+      "part": "keys",
+      "variant": "k3",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 307,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:25:04.905Z"
+    },
+    {
+      "file": "lead-1.mp3",
+      "part": "lead",
+      "variant": "l1",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 105,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:25:07.283Z"
+    },
+    {
+      "file": "lead-2.mp3",
+      "part": "lead",
+      "variant": "l2",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 206,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:25:09.538Z"
+    },
+    {
+      "file": "lead-3.mp3",
+      "part": "lead",
+      "variant": "l3",
+      "source": "placeholder",
+      "generator": "LoopMaker's own synth engine (public/src/audio.js, rich engine)",
+      "genre": "hiphop",
+      "seed": 307,
+      "progression": 0,
+      "createdAt": "2026-12-08T00:25:11.682Z"
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "genre": "hiphop",
+  "source": "placeholder",
+  "bpm": 64,
+  "bars": 4,
+  "key": "Gm",
+  "seconds": 15,
+  "sampleRate": 44100,
+  "parts": {
+    "drums": [
+      {
+        "id": "d1",
+        "file": "drums-1.mp3",
+        "label": {
+          "ja": "A",
+          "en": "A"
+        },
+        "lufs": -21.8
+      },
+      {
+        "id": "d2",
+        "file": "drums-2.mp3",
+        "label": {
+          "ja": "B",
+          "en": "B"
+        },
+        "lufs": -21.4
+      },
+      {
+        "id": "d3",
+        "file": "drums-3.mp3",
+        "label": {
+          "ja": "C",
+          "en": "C"
+        },
+        "lufs": -20.8
+      }
+    ],
+    "bass": [
+      {
+        "id": "b1",
+        "file": "bass-1.mp3",
+        "label": {
+          "ja": "A",
+          "en": "A"
+        },
+        "lufs": -13.5
+      },
+      {
+        "id": "b2",
+        "file": "bass-2.mp3",
+        "label": {
+          "ja": "B",
+          "en": "B"
+        },
+        "lufs": -14.5
+      },
+      {
+        "id": "b3",
+        "file": "bass-3.mp3",
+        "label": {
+          "ja": "C",
+          "en": "C"
+        },
+        "lufs": -14.5
+      }
+    ],
+    "keys": [
+      {
+        "id": "k1",
+        "file": "keys-1.mp3",
+        "label": {
+          "ja": "A",
+          "en": "A"
+        },
+        "lufs": -15.5
+      },
+      {
+        "id": "k2",
+        "file": "keys-2.mp3",
+        "label": {
+          "ja": "B",
+          "en": "B"
+        },
+        "lufs": -16.5
+      },
+      {
+        "id": "k3",
+        "file": "keys-3.mp3",
+        "label": {
+          "ja": "C",
+          "en": "C"
+        },
+        "lufs": -15.6
+      }
+    ],
+    "lead": [
+      {
+        "id": "l1",
+        "file": "lead-1.mp3",
+        "label": {
+          "ja": "A",
+          "en": "A"
+        },
+        "lufs": -17.7
+      },
+      {
+        "id": "l2",
+        "file": "lead-2.mp3",
+        "label": {
+          "ja": "B",
+          "en": "B"
+        },
+        "lufs": -18.2
+      },
+      {
+        "id": "l3",
+        "file": "lead-3.mp3",
+        "label": {
+          "ja": "C",
+          "en": "C"
+        },
+        "lufs": -18.3
+      }
+    ]
+  }
+}
