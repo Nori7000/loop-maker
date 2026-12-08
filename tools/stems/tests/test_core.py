@@ -93,16 +93,77 @@ def _rms(x):
     return float(np.sqrt(np.mean(np.square(x))))
 
 
-def test_fold_makes_the_seam_continuous():
+def test_crossfade_makes_the_seam_continuous():
+    # Task 7 originally folded 0.5 s of tail onto the head; replaced by a 20 ms equal-power crossfade (see the
+    # continuous-material tests below). `fade_s=0` is the old "no seam treatment" baseline.
     sr = 22050
     stem, period = _ringing_stem(sr, 100.0, 96)
     w = int(0.01 * sr)
-    folded = make_loop(stem, sr, 100.0, 96, bar_start_s=0.0)[0]
-    bare = make_loop(stem, sr, 100.0, 96, bar_start_s=0.0, tail_s=0.0)[0]
-    last = _rms(folded[-w:])
+    faded = make_loop(stem, sr, 100.0, 96, bar_start_s=0.0)[0]
+    bare = make_loop(stem, sr, 100.0, 96, bar_start_s=0.0, fade_s=0.0)[0]
+    last = _rms(faded[-w:])
     assert last > 0.05
-    assert abs(_rms(folded[:w]) - last) / last < 0.25          # the ring-out continues into the start
-    assert abs(_rms(bare[:w]) - _rms(bare[-w:])) / last > 0.5  # without the fold there is a hole
+    assert abs(_rms(faded[:w]) - last) / last < 0.25           # the ring-out continues into the start
+    assert abs(_rms(bare[:w]) - _rms(bare[-w:])) / last > 0.5  # without it there is a hole
+
+
+def _periodic(sr, seconds, loop_period_s=1.0, seed=5):
+    """A busy periodic signal: harmonics of 1/loop_period_s Hz, so 15 s is a whole number of periods."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(seconds * sr)) / sr
+    y = np.zeros_like(t)
+    for k in rng.choice(np.arange(100, 4000), 40, replace=False):
+        y += rng.uniform(0.3, 1) * np.sin(2 * np.pi * k / loop_period_s * t + rng.uniform(0, 6.28))
+    return (y / np.abs(y).max() * 0.5).astype(np.float32)
+
+
+def _db(a, b):
+    return 20 * np.log10(a / b)
+
+
+def test_loop_of_continuous_material_has_no_level_bump_and_no_wrap_jump():
+    sr = 44100
+    y = _periodic(sr, 24)[None, :]
+    loop = make_loop(y, sr, 96.0, 96, bar_start_s=1.0)[0]
+    mid = loop[int(7 * sr):int(7.5 * sr)]
+    head = loop[:int(0.5 * sr)]
+    assert abs(_db(_rms(head), _rms(mid))) < 0.5, _db(_rms(head), _rms(mid))
+    w = int(0.05 * sr)
+    p50 = np.abs(loop[:w]).max()
+    pmid = float(np.mean([np.abs(loop[i:i + w]).max() for i in range(2 * w, len(loop) - w, w)]))  # typical 50 ms peak
+    assert abs(_db(p50, pmid)) < 0.5, _db(p50, pmid)
+    step = np.abs(np.diff(y[0])).max()
+    assert abs(loop[0] - loop[-1]) <= step * 1.001                     # the wrap is as smooth as the signal itself
+    assert np.abs(np.diff(loop)).max() <= step * 1.5                   # and nothing inside, crossfade included
+
+
+def test_loop_without_crossfade_would_have_the_old_fold_bump():
+    # documents why the fold was replaced: adding 0.5 s of the continuing signal onto the head is +3 dB for a periodic signal
+    sr = 44100
+    y = _periodic(sr, 24)
+    start = sr
+    n = 15 * sr
+    folded = y[start:start + n].copy()
+    folded[:sr // 2] += y[start + n:start + n + sr // 2]
+    assert _db(_rms(folded[:sr // 2]), _rms(y[start + 7 * sr:start + 7 * sr + sr // 2])) > 2.0
+
+
+def test_stretch_snaps_to_one_within_0_3_percent_and_skips_the_vocoder(monkeypatch):
+    import stems.slicing as slicing
+    assert stretch_ratio(95.9, 96) == 1.0
+    assert stretch_ratio(96.2, 96) == 1.0
+    assert stretch_ratio(95.5, 96) != 1.0
+    sr = 22050
+    y = _periodic(sr, 20)[None, :]
+    exact = make_loop(y, sr, 96.0, 96, bar_start_s=0.5)
+
+    def boom(*a, **k):
+        raise AssertionError('time_stretch must not run within 0.3 %')
+    monkeypatch.setattr(slicing.librosa.effects, 'time_stretch', boom)
+    snapped = make_loop(y, sr, 95.9, 96, bar_start_s=0.5)
+    assert np.array_equal(snapped, exact)
+    start, f = int(round(0.5 * sr)), int(round(0.02 * sr))
+    assert np.array_equal(snapped[0, f:], y[0, start + f:start + 15 * sr])  # identical to the plain cut past the crossfade
 
 
 def test_normalize_lufs_hits_target_and_reports_gain():

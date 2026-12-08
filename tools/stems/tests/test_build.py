@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -68,7 +69,13 @@ def test_candidates_accepts_good_tracks_and_lists_rejected_with_reasons(work):
 
 PICKS = {'drums': ['t1', 't2'], 'bass': ['t2', 't1'], 'keys': ['t1'], 'lead': ['t2']}
 SONGS = {'t1': {'song_id': 'ace-111', 'model': 'ace-step-v1.5', 'generation_date': '2026-12-08', 'plan': 'free', 'prompt': 'lofi, 64 bpm, G minor'},
-         't2': {'song_id': 'ace-222', 'model': 'ace-step-v1.5'}}  # incomplete on purpose
+         't2': {'song_id': 'ace-222', 'model': 'ACE-Step-v1.5-XL', 'generation_date': '2026-12-08', 'plan': 'free'}}  # no prompt on purpose
+
+
+def _songs(tmp_path, data=None):
+    p = tmp_path / 'songs.json'
+    p.write_text(json.dumps(SONGS if data is None else data))
+    return p
 
 
 def test_build_writes_small_mp3s_valid_manifest_and_provenance(work, tmp_path):
@@ -102,7 +109,7 @@ def test_build_writes_small_mp3s_valid_manifest_and_provenance(work, tmp_path):
     assert e['source_window']['bars'] == 4 and e['source_window']['stretch_ratio'] == pytest.approx(64 / 66, rel=0.02)
     assert 0 <= e['source_window']['start_s'] < 24
     e2 = next(x for x in entries if x['file'] == 'drums-2.mp3')
-    assert e2['plan_at_generation'] is None and e2['prompt'] is None
+    assert e2['plan_at_generation'] == 'free' and e2['prompt'] is None
     assert any('t2' in w and 'prompt' in w for w in res['warnings'])
 
 
@@ -112,7 +119,7 @@ def test_build_refuses_picks_of_rejected_tracks(work, tmp_path):
         picks = tmp_path / f'picks-{bad}.json'
         picks.write_text(json.dumps({**PICKS, 'drums': [bad]}))
         with pytest.raises(BuildError, match=word):
-            build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='placeholder', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o')
+            build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o', songs=_songs(tmp_path))
 
 
 def test_build_needs_every_part_and_at_most_four(work, tmp_path):
@@ -120,10 +127,10 @@ def test_build_needs_every_part_and_at_most_four(work, tmp_path):
     picks = tmp_path / 'p.json'
     picks.write_text(json.dumps({**PICKS, 'keys': []}))
     with pytest.raises(BuildError, match='keys'):
-        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='placeholder', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o')
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o', songs=_songs(tmp_path))
     picks.write_text(json.dumps({**PICKS, 'keys': ['t1', 't2', 't1', 't2', 't1']}))
     with pytest.raises(BuildError, match='keys'):
-        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='placeholder', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o')
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o', songs=_songs(tmp_path))
 
 
 def test_build_fails_clearly_without_ffmpeg(work, tmp_path, monkeypatch):
@@ -132,7 +139,7 @@ def test_build_fails_clearly_without_ffmpeg(work, tmp_path, monkeypatch):
     picks.write_text(json.dumps(PICKS))
     monkeypatch.setenv('PATH', str(tmp_path))
     with pytest.raises(BuildError, match='ffmpeg'):
-        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='placeholder', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o')
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks, out=tmp_path / 'o', songs=_songs(tmp_path))
 
 
 def test_ace_gate(tmp_path):
@@ -174,7 +181,7 @@ def test_cli_exit_codes(work, tmp_path):
     env_path = str(Path(__file__).resolve().parents[1])
     base = [sys.executable, '-m', 'stems.build', '--genre', 'lofi', '--bpm', '64', '--key', 'Gm', '--candidates', str(root / 'candidates'),
             '--picks', str(picks), '--out', str(tmp_path / 'cli-out')]
-    ok = subprocess.run(base + ['--source', 'placeholder'], cwd=REPO, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': env_path})
+    ok = subprocess.run(base + ['--source', 'ace', '--songs', str(_songs(tmp_path))], cwd=REPO, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': env_path})
     assert ok.returncode == 0, ok.stderr
     assert (tmp_path / 'cli-out/manifest.json').exists()
     bad = subprocess.run(base[:-2] + ['--out', str(REPO / 'public/audio/loops/zz-test'), '--source', 'ace'], cwd=REPO, capture_output=True, text=True,
@@ -230,3 +237,76 @@ def test_separate_with_demucs_installed(tmp_path):
     sf.write(src, (d + b + o).T, SR)
     out = separate(src, tmp_path / 'stems')
     assert set(out) == {'drums', 'bass', 'other'} and all(p.exists() for p in out.values())
+
+
+def test_build_source_accepts_only_ace(work, tmp_path):
+    root, _ = work
+    picks = tmp_path / 'p.json'
+    picks.write_text(json.dumps(PICKS))
+    env = {**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[1])}
+    r = subprocess.run([sys.executable, '-m', 'stems.build', '--genre', 'lofi', '--bpm', '64', '--key', 'Gm', '--candidates',
+                        str(root / 'candidates'), '--picks', str(picks), '--out', str(tmp_path / 'o'), '--source', 'placeholder'],
+                       cwd=REPO, capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and 'placeholder' in r.stderr and not (tmp_path / 'o').exists()
+    with pytest.raises(BuildError, match='source'):
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='placeholder', candidates=root / 'candidates', picks=picks,
+              out=tmp_path / 'o2', songs=_songs(tmp_path))
+
+
+@pytest.mark.parametrize('field', ['song_id', 'model', 'generation_date', 'plan'])
+def test_build_refuses_missing_required_provenance(work, tmp_path, field):
+    root, _ = work
+    picks = tmp_path / 'p.json'
+    picks.write_text(json.dumps(PICKS))
+    songs = json.loads(json.dumps(SONGS))
+    del songs['t2'][field]
+    with pytest.raises(BuildError, match=rf't2.*{field}'):
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks,
+              out=tmp_path / 'o', songs=_songs(tmp_path, songs))
+    assert not (tmp_path / 'o').exists()
+    songs['t2'][field] = ''
+    with pytest.raises(BuildError, match=rf't2.*{field}'):
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks,
+              out=tmp_path / 'o', songs=_songs(tmp_path, songs))
+
+
+def test_build_refuses_missing_songs_json(work, tmp_path):
+    root, _ = work
+    picks = tmp_path / 'p.json'
+    picks.write_text(json.dumps(PICKS))
+    with pytest.raises(BuildError, match='t1.*song_id'):
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks,
+              out=tmp_path / 'o', songs=tmp_path / 'nope.json')
+
+
+def test_build_refuses_non_ace_step_model_on_free_plan(work, tmp_path):
+    root, _ = work
+    picks = tmp_path / 'p.json'
+    picks.write_text(json.dumps(PICKS))
+    songs = json.loads(json.dumps(SONGS))
+    songs['t1']['model'] = 'acemusic-v1'
+    with pytest.raises(BuildError, match=r't1.*acemusic-v1.*free'):
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks,
+              out=tmp_path / 'o', songs=_songs(tmp_path, songs))
+    songs['t1']['plan'] = 'Pro'  # a paid plan at generation time allows other models
+    build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=root / 'candidates', picks=picks,
+          out=tmp_path / 'o', songs=_songs(tmp_path, songs))
+    assert (tmp_path / 'o/manifest.json').exists()
+
+
+def test_build_silent_candidate_is_a_build_error_naming_the_file(work, tmp_path):
+    root, _ = work
+    cand = tmp_path / 'cand'
+    shutil.copytree(root / 'candidates', cand)
+    sf.write(cand / 't1-drums.wav', np.zeros((15 * SR, 2)), SR, subtype='FLOAT')
+    picks = tmp_path / 'p.json'
+    picks.write_text(json.dumps(PICKS))
+    with pytest.raises(BuildError, match='t1-drums.wav'):
+        build(genre='lofi', bpm=TARGET_BPM, key='Gm', source='ace', candidates=cand, picks=picks,
+              out=tmp_path / 'o', songs=_songs(tmp_path))
+
+
+def test_finalize_loop_never_normalises_up_a_near_silent_loop():
+    y = np.random.default_rng(1).standard_normal((2, 5 * SR)) * 1e-4  # about -80 LUFS: bleed only
+    with pytest.raises(ValueError, match='-40'):
+        finalize_loop(y, SR)

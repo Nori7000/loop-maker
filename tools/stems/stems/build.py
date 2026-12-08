@@ -20,7 +20,10 @@ MAX_BYTES = 350 * 1024
 MAX_VARIANTS = 4
 PEAK_LIMIT = 0.97
 TARGET_LUFS = -18.0
+SILENT_LUFS = -40.0
 SONG_FIELDS = ('song_id', 'model', 'generation_date', 'plan', 'prompt')
+REQUIRED_SONG_FIELDS = ('song_id', 'model', 'generation_date', 'plan')
+ALLOWED_SOURCES = ('ace',)  # placeholder loops come only from tools/placeholder-loops.mjs
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -44,8 +47,25 @@ def check_ace_gate(out, source, confirmed, repo_root=REPO_ROOT):
                          '(create it only after ACE Music confirmed in writing that redistribution is allowed)')
 
 
+def check_provenance(tracks, song_meta):
+    """Every used track needs song_id, model, generation_date and plan (spec 2.1). Models other than ACE-Step
+    on a free plan are personal / non-commercial only, so they must not be built."""
+    for tid in tracks:
+        m = song_meta.get(tid) or {}
+        for f in REQUIRED_SONG_FIELDS:
+            if m.get(f) in (None, ''):
+                raise BuildError(f'songs.json: track {tid} has no "{f}" (required for --source ace; record it from the ACE Music song page)')
+        model, plan = str(m['model']), str(m['plan'])
+        if not model.strip().lower().startswith('ace-step') and plan.strip().lower() == 'free':
+            raise BuildError(f'songs.json: track {tid} was made with model "{model}" on a free plan: that output is personal / '
+                             'non-commercial only (spec 2.1, terms 4.3). Only ACE-Step output, or a model used under a paid plan, may be built')
+
+
 def finalize_loop(y, sr):
     """Normalise to -18 LUFS, but never let the peak pass 0.97 (the MP3 would clip). Returns (audio, measured LUFS)."""
+    loud = measure_lufs(y, sr)
+    if loud < SILENT_LUFS:
+        raise ValueError(f'measured {loud:.1f} LUFS, below the {SILENT_LUFS:.0f} LUFS floor: silence or bleed, not normalised up')
     out, _ = normalize_lufs(y, sr, TARGET_LUFS)
     peak = float(np.abs(out).max())
     if peak > PEAK_LIMIT:
@@ -70,6 +90,8 @@ def encode_mp3(y, sr, dest):
 
 def build(genre, bpm, key, source, candidates, picks, out, songs=None, confirm_terms=False, repo_root=REPO_ROOT):
     """Returns {'manifest': Path, 'provenance': Path, 'warnings': [str]}."""
+    if source not in ALLOWED_SOURCES:
+        raise BuildError(f'--source must be "ace" (got {source!r}); placeholder loops come only from tools/placeholder-loops.mjs')
     candidates, out = Path(candidates), Path(out)
     check_ace_gate(out, source, confirm_terms, repo_root)
     if not shutil.which('ffmpeg'):
@@ -102,8 +124,10 @@ def build(genre, bpm, key, source, candidates, picks, out, songs=None, confirm_t
             if resolve_candidate(candidates, tid, part) is None:
                 raise BuildError(f'picks.json: no candidate file for {tid}-{part}.wav in {candidates}')
 
+    used = sorted({t for p in PARTS for t in picks_data[p]})
+    check_provenance(used, song_meta)
     warnings = []
-    for tid in sorted({t for p in PARTS for t in picks_data[p]}):
+    for tid in used:
         missing = [f for f in SONG_FIELDS if song_meta.get(tid, {}).get(f) in (None, '')]
         if missing:
             warnings.append(f'{tid}: songs.json has no {", ".join(missing)} (written as null in PROVENANCE.json)')
@@ -113,8 +137,12 @@ def build(genre, bpm, key, source, candidates, picks, out, songs=None, confirm_t
     for part in PARTS:
         parts[part] = []
         for i, tid in enumerate(picks_data[part], start=1):
-            data, sr = sf.read(resolve_candidate(candidates, tid, part), always_2d=True)
-            y, lufs = finalize_loop(data.T, sr)
+            cand_file = resolve_candidate(candidates, tid, part)
+            data, sr = sf.read(cand_file, always_2d=True)
+            try:
+                y, lufs = finalize_loop(data.T, sr)
+            except ValueError as e:
+                raise BuildError(f'{cand_file.name} is silent ({e}); pick another track for "{part}"') from e
             fname = f'{part}-{i}.mp3'
             encode_mp3(y, sr, out / fname)
             vid = f'{PREFIX[part]}{i}'
@@ -123,7 +151,7 @@ def build(genre, bpm, key, source, candidates, picks, out, songs=None, confirm_t
             entries.append({'file': fname, 'part': part, 'variant': vid, 'source': source, 'track': tid,
                             'song_id': m.get('song_id'), 'model': m.get('model'), 'generation_date': m.get('generation_date'),
                             'plan_at_generation': m.get('plan'), 'prompt': m.get('prompt'),
-                            'source_window': {'start_s': a['bar_start_s'], 'bars': a['bars'], 'stretch_ratio': a['stretch_ratio']}})
+                            'source_window': {'start_s': a['bar_start_s'], 'window_start_bar': a.get('window_start_bar'), 'bars': a['bars'], 'stretch_ratio': a['stretch_ratio']}})
     manifest = write_manifest(out, genre, source, bpm, key, parts, sample_rate=sr)
     provenance = write_provenance(out, entries)
     return {'manifest': manifest, 'provenance': provenance, 'warnings': warnings}
@@ -134,7 +162,7 @@ def main(argv=None):
     ap.add_argument('--genre', required=True)
     ap.add_argument('--bpm', type=int, required=True)
     ap.add_argument('--key', required=True)
-    ap.add_argument('--source', choices=('ace', 'placeholder'), required=True)
+    ap.add_argument('--source', choices=ALLOWED_SOURCES, required=True)
     ap.add_argument('--candidates', required=True)
     ap.add_argument('--picks', required=True)
     ap.add_argument('--out', required=True)
