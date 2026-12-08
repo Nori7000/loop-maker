@@ -316,7 +316,7 @@ export function createApp(root, options = {}) {
     }, state.rendering ? L('音を作っています…', 'Preparing sound…') : state.playing ? L('■ とめる', '■ Stop') : L('▶ さいせい', '▶ Play'));
   }
 
-  const MIX_LABEL = { drums: ['ドラム', 'Drums'], bass: ['ベース', 'Bass'], keys: ['キーボード', 'Keys'], lead: ['リード', 'Lead'] };
+  const MIX_LABEL = { drums: { ja: 'ドラム', en: 'Drums' }, bass: { ja: 'ベース', en: 'Bass' }, keys: { ja: 'キーボード', en: 'Keys' }, lead: { ja: 'リード', en: 'Lead' } };
 
   function onMixChanged() {
     persist();
@@ -343,7 +343,7 @@ export function createApp(root, options = {}) {
         h('button', { id: 'mix-random', onclick: () => { state.draft = { ...state.draft, mix: randomMix(manifest, Math.random) }; onMixChanged(); } }, L('おまかせ', 'Surprise me'))),
       h('progress', { id: 'loop-progress', max: '1', value: '0' }),
       MIX_PARTS.map((part) => h('div', { class: 'part', 'data-mix-part': part },
-        h('div', { class: 'part-label' }, L(MIX_LABEL[part][0], MIX_LABEL[part][1])),
+        h('div', { class: 'part-label' }, L(MIX_LABEL[part].ja, MIX_LABEL[part].en)),
         h('div', { class: 'chips' },
           manifest.parts[part].map((v) => chip(part, v.id, L(v.label.ja, v.label.en))),
           chip(part, 'none', L('なし', 'None'))))),
