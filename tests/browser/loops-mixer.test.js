@@ -130,7 +130,8 @@ async function runSwitch(page, scenario) {
     // first 1 ms window (from 0.3 s on) whose projection on the reference sine is negative or small relative to the start
     const base = proj(0.2, 0.3);
     let switchAt = null;
-    for (let i = Math.round(0.3 * sr); i < Math.round(4.3 * sr); i += 44) {
+    const scanEnd = Math.min(4.3, (out.length - n0) / sr - 0.1); // under load the capture can end early: do not mistake its end for a switch
+    for (let i = Math.round(0.3 * sr); i < Math.round(scanEnd * sr); i += 44) {
       let sxy = 0, sxx = 0;
       for (let j = i; j < i + 44; j++) { const ref = Math.sin(2 * Math.PI * 100.2 * j / sr); sxy += out[n0 + j] * ref; sxx += ref * ref; }
       if (sxx > 0.5 && Math.abs(sxy / sxx - base) > Math.abs(base) * 0.5) { switchAt = (i + 22) / sr; break; }
