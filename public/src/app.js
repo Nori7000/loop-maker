@@ -23,6 +23,9 @@ const PARTS = [
   { id: 'melody', ja: 'メロディ', en: 'Melody' },
 ];
 const BASS_LABEL = ['R', '5', '8'];
+// Dev/preview flag: ?loops=lofi,pop opens those genres as loop mixers if loops exist for them (tools/local-preview.mjs prints such a URL).
+const LOOPS_FLAG = new Set((new URLSearchParams(globalThis.location?.search ?? '').get('loops') ?? '').split(',').filter(Boolean));
+const usesLoops = (g) => g.engine === 'loops' || LOOPS_FLAG.has(g.id);
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -386,7 +389,7 @@ export function createApp(root, options = {}) {
   async function openGenre(g) {
     const same = state.draft && draftGenreId(state.draft) === g.id;
     manifest = null;
-    if (g.engine === 'loops') {
+    if (usesLoops(g)) {
       const m = await loadManifest(g.id);
       if (m) {
         manifest = m;

@@ -200,3 +200,24 @@ test('the mixer header shows the manifest tempo, and an empty mix gets a mixer-s
   assert.match(await page.locator('#export-hint').textContent(), /parts/i);
   assert.doesNotMatch(await page.locator('#export-hint').textContent(), /cells/i);
 });
+
+test('?loops=<genre> opens the mixer for a sequencer genre when loops exist for it (local stage-1 preview); without the flag it stays a sequencer', async () => {
+  // serve the hip-hop loops under the lofi name, the way tools/local-preview.mjs serves a genre that is not published yet
+  const real = JSON.parse(await (await fetch(`${server.url}/audio/loops/hiphop/manifest.json`)).text());
+  await page.route('**/audio/loops/lofi/**', async (r) => {
+    const name = new URL(r.request().url()).pathname.split('/').pop();
+    if (name === 'manifest.json') return r.fulfill({ json: { ...real, genre: 'lofi' } });
+    const res = await fetch(`${server.url}/audio/loops/hiphop/${name}`);
+    return r.fulfill({ status: res.status, contentType: 'audio/mpeg', body: Buffer.from(await res.arrayBuffer()) });
+  });
+  await page.goto(`${server.url}/?lang=en`);
+  await page.locator('[data-genre="lofi"]').click();
+  await page.locator('#editor').waitFor();
+  assert.equal(await page.locator('#mixer').count(), 0, 'no flag: sequencer');
+  await page.evaluate(() => localStorage.clear()); // the sequencer draft from the first visit would reopen its editor
+  await page.goto(`${server.url}/?lang=en&loops=lofi`);
+  await page.locator('[data-genre="lofi"]').click();
+  await page.locator('#mixer').waitFor();
+  assert.equal(await page.locator('[data-mix-part="drums"] [data-variant]').count(), 4);
+  assert.deepEqual(errors, []);
+});

@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__ace-music__get_skill",
+      "mcp__ace-music__get_account",
+      "mcp__ace-music__create_song",
+      "mcp__ace-music__get_song",
+      "mcp__ace-music__list_songs",
+      "mcp__ace-music__download_song",
+      "Bash(git pull*)",
+      "Bash(python -m stems.*)",
+      "Bash(.venv-stems/Scripts/python.exe -m stems.*)",
+      "Bash(node tools/local-preview.mjs*)",
+      "Bash(curl -L -o assets-src/*)",
+      "Bash(mkdir*)"
+    ],
+    "deny": [
+      "Bash(git push*)",
+      "Bash(git commit*)"
+    ]
+  }
+}
