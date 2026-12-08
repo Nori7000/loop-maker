@@ -93,6 +93,21 @@ candidate-step overrides; rerun step 5 after changing them.
 
 `PROVENANCE.json` entries add the source window the tool measured: `start_s` (window start in the original song), `window_start_bar`, `bars`, `stretch_ratio`.
 
+## Full-mix loops (listen without separation)
+
+Separation costs quality (stems sound muffled). To hear what the finished songs sound like as 15-second loops, cut them straight from the full mix:
+
+```
+python -m stems.fullmix --genre hiphop        # bpm / key from tools/stems/genres.json; override with --bpm 96 --key Gm --assets assets-src --count 3
+```
+
+Run it from `tools/stems` (or with `PYTHONPATH=tools/stems`). It reads every song in `assets-src/hiphop/songs/` (wav preferred over flac over mp3; `songs.json` is not needed),
+rejects songs more than 8 % from the target tempo (with the reason; the key is not checked), and cuts up to `--count` (default 3) different, non-overlapping
+windows of `bpm / 16` bars per song, loudest first (not in the first or last 2 bars, not below -40 LUFS). Each loop is 20 ms equal-power crossfaded at the seam,
+normalised to -16 LUFS with a 0.97 peak limit and written as 16-bit PCM stereo 44.1 kHz to `assets-src/hiphop/fullmix/<song>-<n>.wav`, plus `index.md`
+(file, song, window start bar, source tempo, stretch ratio, LUFS). Open the wav in a player with repeat on. Exit 2 with the reason when there is no usable song
+or a path is under `public/` (it never publishes).
+
 ## How the tool decides
 
 - **Tempo:** onset envelope + beat-grid fit on the drums stem; half/double-time answers are folded to the closest of x0.5, x1, x2 of the target.
