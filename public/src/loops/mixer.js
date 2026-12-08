@@ -116,6 +116,8 @@ export function createMixer(ctx, { destination } = {}) {
   }
 
   return {
+    get mix() { return { ...selection }; },
+
     async load(id) {
       this.stop();
       genreId = id; manifest = null; selection = emptyMix(); missing = [];

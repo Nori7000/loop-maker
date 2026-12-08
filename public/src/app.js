@@ -11,7 +11,7 @@ import { shareVideo, saveVideo } from './share.js';
 import { WATERMARK_FOR_FREE, PRICE_JPY, UNLOCK_ALL_GENRES } from '../config.js';
 import * as billing from './billing.js';
 import { PARTS as MIX_PARTS, defaultMix, randomMix, isValidMix } from './loops/manifest.js';
-import { loadManifest } from './loops/loader.js';
+import { loadManifest, loadLoop } from './loops/loader.js';
 import { createMixer, renderMix } from './loops/mixer.js';
 
 const PARTS = [
@@ -49,7 +49,7 @@ export function createApp(root, options = {}) {
     openPortal: options.openPortal ?? billing.openPortal,
   };
   const exportVideo = options.exportVideo ?? ((args) => import('./video.js').then((m) => m.exportMp4(args)));
-  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, email: '', code: '', codeSent: false, notice: '', playing: false, rendering: false, export: null };
+  const state = { screen: 'genre', draft: null, entitlement: { member: false }, prompt: false, email: '', code: '', codeSent: false, notice: '', playing: false, rendering: false, missing: [], export: null };
   let ctx = null;
   let player = null;
   let rebuildTimer = null;
@@ -74,6 +74,11 @@ export function createApp(root, options = {}) {
     render();
     try {
       await preloadJackets(); // the video frame needs the decoded photo
+      if (draft.mix) { // a video made only of loops that failed to load would be silent: refuse it
+        const chosen = MIX_PARTS.filter((p) => draft.mix[p]);
+        const lost = await findMissing(genre.id, draft.mix);
+        if (chosen.length > 0 && lost.length === chosen.length) throw new Error('every chosen loop failed to load');
+      }
       const audio = draft.mix ? await renderMix(genre.id, draft.mix) : await renderLoop(draft.song, genre);
       const title = resolveTitle(draft.title, genre, getLang(), Math.random);
       const watermark = WATERMARK_FOR_FREE && !state.entitlement.member;
@@ -109,7 +114,7 @@ export function createApp(root, options = {}) {
     cancelled: () => L('共有をキャンセルしました', 'Share cancelled'),
   };
 
-  function renderExport(empty) {
+  function renderExport(empty, hint = L('マスをポチポチして曲を作ろう', 'Tap some cells to make a song')) {
     const ex = state.export;
     if (ex?.phase === 'working') {
       return h('div', { class: 'bar export' }, h('p', {}, L('動画を作っています…', 'Making your video…')), h('progress', { id: 'export-progress', max: '1', value: '0' }));
@@ -129,7 +134,7 @@ export function createApp(root, options = {}) {
     return h('div', { class: 'bar export' },
       h('button', { id: 'export-btn', class: 'primary', disabled: empty, onclick: () => (options.onExport ? options.onExport(state.draft) : doExport()) }, L('動画を作る', 'Make video')),
       ex?.phase === 'error' ? h('p', { id: 'export-error' }, L('動画を作れませんでした。もう一度ためしてね', 'Could not make the video. Please try again')) : '',
-      h('p', { id: 'export-hint', hidden: !empty }, L('マスをポチポチして曲を作ろう', 'Tap some cells to make a song')));
+      h('p', { id: 'export-hint', hidden: !empty }, hint));
   }
 
   function newDraft(genre) {
@@ -318,10 +323,27 @@ export function createApp(root, options = {}) {
 
   const MIX_LABEL = { drums: { ja: 'ドラム', en: 'Drums' }, bass: { ja: 'ベース', en: 'Bass' }, keys: { ja: 'キーボード', en: 'Keys' }, lead: { ja: 'リード', en: 'Lead' } };
 
+  // "part:variant" of every chosen loop that cannot be loaded (this also warms the loader's cache)
+  async function findMissing(genreId, mix) {
+    const lost = [];
+    await Promise.all(MIX_PARTS.map(async (p) => { if (mix[p] && !(await loadLoop(genreId, p, mix[p]))) lost.push(`${p}:${mix[p]}`); }));
+    return lost.sort();
+  }
+
+  async function refreshMissing() {
+    if (!state.draft?.mix) return;
+    const mix = state.draft.mix;
+    const lost = await findMissing(draftGenreId(state.draft), mix);
+    if (state.draft?.mix !== mix || lost.join() === state.missing.join()) return; // the selection moved on, or nothing changed
+    state.missing = lost;
+    render();
+  }
+
   function onMixChanged() {
     persist();
-    if (state.playing) mixer?.setMix(state.draft.mix); // takes effect at the next bar line
+    if (state.playing || state.rendering) mixer?.setMix(state.draft.mix); // at the next bar line; a tap during loading is picked up by start()
     render();
+    refreshMissing();
   }
 
   function pickVariant(part, id) {
@@ -333,14 +355,15 @@ export function createApp(root, options = {}) {
     const g = genreOf();
     const mix = state.draft.mix;
     const empty = MIX_PARTS.every((p) => mix[p] === null);
-    const chip = (part, id, label) => h('button', { class: 'chip', 'data-variant': id, 'aria-pressed': String((mix[part] ?? 'none') === id), onclick: () => pickVariant(part, id) }, label);
+    const chip = (part, id, label) => h('button', { class: 'chip', 'data-variant': id, 'data-missing': state.missing.includes(`${part}:${id}`) ? 'true' : false, 'aria-pressed': String((mix[part] ?? 'none') === id), onclick: () => pickVariant(part, id) }, label);
     return h('section', { id: 'mixer' },
       h('div', { class: 'bar' },
         h('button', { id: 'back', onclick: () => { stopNow(); state.screen = 'genre'; render(); } }, L('← ジャンル', '← Genres')),
-        h('strong', {}, `${L(g.name.ja, g.name.en)} · ${g.bpm} BPM`)),
+        h('strong', {}, `${L(g.name.ja, g.name.en)} · ${manifest.bpm} BPM`)),
       h('div', { class: 'bar' },
         playButton(),
         h('button', { id: 'mix-random', onclick: () => { state.draft = { ...state.draft, mix: randomMix(manifest, Math.random) }; onMixChanged(); } }, L('おまかせ', 'Surprise me'))),
+      state.missing.length ? h('p', { id: 'mix-note', class: 'note' }, L('一部の音を読み込めませんでした。別の候補を選んでください', 'Some sounds could not be loaded. Please pick another option')) : '',
       h('progress', { id: 'loop-progress', max: '1', value: '0' }),
       MIX_PARTS.map((part) => h('div', { class: 'part', 'data-mix-part': part },
         h('div', { class: 'part-label' }, L(MIX_LABEL[part].ja, MIX_LABEL[part].en)),
@@ -348,7 +371,7 @@ export function createApp(root, options = {}) {
           manifest.parts[part].map((v) => chip(part, v.id, L(v.label.ja, v.label.en))),
           chip(part, 'none', L('なし', 'None'))))),
       renderJacketTitle(),
-      renderExport(empty));
+      renderExport(empty, L('パートを選んで曲を作ろう', 'Pick some parts to make a song')));
   }
 
   function newMixDraft(genre, m, prev) {
@@ -376,7 +399,9 @@ export function createApp(root, options = {}) {
     }
     persist();
     state.screen = 'editor';
+    state.missing = [];
     render();
+    refreshMissing();
   }
 
   function renderEditor() {
@@ -503,5 +528,5 @@ export function createApp(root, options = {}) {
   }
 
   start();
-  return { state, render };
+  return { state, render, mixer: () => mixer };
 }

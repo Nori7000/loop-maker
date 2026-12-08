@@ -145,3 +145,58 @@ test('export right after opening the genre waits for the loops and hands the vid
   assert.deepEqual(await page.evaluate(() => window.__args), { ch: 2, len: 15 * 44100, sr: 44100, hasCtx: true, frame: 'function' });
   assert.deepEqual(errors, []);
 });
+
+// Opens hip-hop in an app instance the test controls (blank page + createApp) so it can reach the mixer and stub the video export.
+async function openControlled({ exportStub = true } = {}) {
+  await page.goto(server.url + '/spike/blank.html');
+  await page.evaluate(async ({ exportStub }) => {
+    const { createApp } = await import('/src/app.js');
+    localStorage.clear();
+    document.body.innerHTML = '<div id="app"></div>';
+    window.__exportCalls = 0;
+    window.__app = createApp(document.getElementById('app'), exportStub ? {
+      exportVideo: async (a) => { window.__exportCalls++; a.onProgress?.(1); return new Blob(['mp4'], { type: 'video/mp4' }); },
+    } : {});
+  }, { exportStub });
+  await page.locator('[data-genre="hiphop"]').click();
+  await page.locator('#mixer').waitFor();
+}
+
+test('a chip tapped while the loops are still loading is the one that gets played', async () => {
+  await page.route('**/audio/loops/hiphop/*.mp3', async (r) => { await new Promise((res) => setTimeout(res, 700)); await r.continue(); }); // slow network: loading takes a while
+  await openControlled();
+  await page.locator('#play').click();
+  await page.waitForSelector('#play[aria-busy="true"]');
+  await chip('drums', 'd3').click(); // during "Preparing sound…"
+  await page.waitForSelector('#play:not([aria-busy="true"])', { timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.__app.mixer().mix.drums), 'd3');
+  await page.locator('#play').click(); // stop
+});
+
+test('a loop that cannot be loaded is flagged, a note is shown, and a video of only missing parts is refused', async () => {
+  await page.route('**/audio/loops/hiphop/drums-2.mp3', (r) => r.fulfill({ status: 404, body: 'nope' }));
+  await openControlled();
+  assert.equal(await page.locator('#mix-note').count(), 0, 'no note while everything loads');
+  await chip('drums', 'd2').click();
+  await page.waitForSelector('#mix-note');
+  assert.equal(await chip('drums', 'd2').getAttribute('data-missing'), 'true');
+  assert.equal(await chip('drums', 'd1').getAttribute('data-missing'), null);
+  for (const part of ['bass', 'keys', 'lead']) await chip(part, 'none').click(); // only the missing drums remain
+  await page.locator('#export-btn').click();
+  await page.locator('#export-error').waitFor({ timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.__exportCalls), 0, 'nothing was exported');
+  await chip('drums', 'd1').click();
+  await page.waitForSelector('#mix-note', { state: 'detached' });
+});
+
+test('the mixer header shows the manifest tempo, and an empty mix gets a mixer-specific hint', async () => {
+  const real = JSON.parse(await (await fetch(`${server.url}/audio/loops/hiphop/manifest.json`)).text());
+  await page.route('**/audio/loops/hiphop/manifest.json', (r) => r.fulfill({ json: { ...real, bpm: 96, bars: 6 } }));
+  await open();
+  await page.locator('[data-genre="hiphop"]').click();
+  await page.locator('#mixer').waitFor();
+  assert.match(await page.locator('#mixer .bar strong').first().textContent(), /96 BPM/);
+  for (const part of ['drums', 'bass', 'keys', 'lead']) await chip(part, 'none').click();
+  assert.match(await page.locator('#export-hint').textContent(), /parts/i);
+  assert.doesNotMatch(await page.locator('#export-hint').textContent(), /cells/i);
+});

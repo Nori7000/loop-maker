@@ -22,7 +22,7 @@ npm test
 | `supabase/` | 会員テーブルの SQL |
 | `docs/`, `tests/` | 設計書・計画書・テスト（公開されない） |
 
-Cloudflare Pages の設定: Framework preset は `None`、Build command は空欄、**Build output directory は `public`**。`functions/` はリポジトリ直下に置いたままで動きます。
+Cloudflare Pages の設定: Framework preset は `None`、**Build command は `node --test tests/gates.test.js`**（ACE Music の返事が届く前に、ACE 由来の音が入ったまま公開されそうになると、公開を失敗させる安全装置です）、**Build output directory は `public`**。`functions/` はリポジトリ直下に置いたままで動きます。
 
 Cloudflare Pages は1ファイル 25 MiB までのため、約31MBの `ffmpeg-core.wasm` は `public/vendor/ffmpeg/core/ffmpeg-core.wasm.part0` と `.part1` の2つに分けてあります（`public/src/video.js` が読み込み時に結合します）。`tests/deploy.test.js` が25 MiBを超えるファイルが `public/` に入っていないか確認します。
 

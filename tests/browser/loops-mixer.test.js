@@ -347,3 +347,20 @@ test('the mixer never schedules a switch closer than 60 ms to now (Safari clocks
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test('the mixer exposes its stored selection as `mix` (a copy), before and after start', async () => {
+  const { page, errors } = await newPage(switchFiles());
+  const r = await page.evaluate(async () => {
+    const { createMixer } = await import('/src/loops/mixer.js');
+    const ctx = new AudioContext({ sampleRate: 44100 });
+    const mixer = createMixer(ctx);
+    await mixer.load('testg');
+    await mixer.setMix({ drums: 'd2', bass: 'b1', keys: null, lead: null });
+    const a = mixer.mix; a.drums = 'hacked';
+    return { mix: mixer.mix, empty: createMixer(ctx).mix };
+  });
+  assert.deepEqual(r.mix, { drums: 'd2', bass: 'b1', keys: null, lead: null });
+  assert.deepEqual(r.empty, { drums: null, bass: null, keys: null, lead: null });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
