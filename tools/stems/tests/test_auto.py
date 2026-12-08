@@ -192,3 +192,33 @@ def test_stems_made_before_vocals_were_merged_are_separated_again(tmp_path):
     assert calls == ['t1.mp3'], 'stale stems are redone'
     assert auto.ensure_stems(tmp_path / 't1.mp3', target, fake) is False
     assert calls == ['t1.mp3'], 'fresh stems are kept'
+
+
+def _songs_dir(tmp_path, names):
+    g = tmp_path / 'hiphop'
+    (g / 'songs').mkdir(parents=True)
+    for n in names:
+        (g / 'songs' / n).write_bytes(b'x')
+    import json
+    prov = {'song_id': 'so_1', 'model': 'acemusic-v1', 'generation_date': '2026-12-08', 'plan': 'Creator'}
+    (g / 'songs.json').write_text(json.dumps({Path(n).stem: prov for n in names}))
+    return g
+
+
+def test_lossless_songs_are_accepted_and_preferred_over_mp3(tmp_path):
+    from stems import auto
+    g = _songs_dir(tmp_path, ['t1.flac', 't2.mp3', 't2.wav', 't3.mp3'])
+    ids, _ = auto.check_inputs(g)
+    assert ids == ['t1', 't2', 't3'], 'one entry per song id, whatever the formats'
+    assert auto.song_path(g, 't1').suffix == '.flac'
+    assert auto.song_path(g, 't2').suffix == '.wav', 'wav wins over mp3'
+    assert auto.song_path(g, 't3').suffix == '.mp3', 'mp3 is still the fallback'
+
+
+def test_the_no_songs_message_names_the_accepted_formats(tmp_path):
+    import pytest
+    from stems import auto
+    g = tmp_path / 'hiphop'
+    (g / 'songs').mkdir(parents=True)
+    with pytest.raises(auto.AutoError, match=r'wav.*flac.*mp3'):
+        auto.check_inputs(g)

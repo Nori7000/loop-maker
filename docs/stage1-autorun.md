@@ -26,8 +26,10 @@ docs/stage1-autorun.md を読んで、ジャンル「hiphop」の素材を全自
    使えるなら、それを使う。なければ `acemusic-v1`（有料プランが有効な間だけ商用可）。使ったモデル名とプラン名を記録する。
 3. **生成**: `genres.json` の「<genre>」の `styles`（6個）を1つずつ、`create_song`（インストゥルメンタル、`duration_sec` 120、
    歌詞は構成のタグのみ）で、**6回**呼ぶ（1回で2曲、合計12曲）。生成の合計は、**10回まで**。
-4. **取得**: `get_song` で、完成を確認する（20〜30秒おき、1分あたり60回の上限に注意）。`download_song` で、mp3 を
-   `assets-src/<genre>/songs/` に `t1.mp3`、`t2.mp3`、… の名前で保存する。
+4. **取得**: `get_song` で、完成を確認する（20〜30秒おき、1分あたり60回の上限に注意）。`download_song` で、**format を wav**
+   にして、`assets-src/<genre>/songs/` に `t1.wav`、`t2.wav`、… の名前で保存する（MP3 を分離すると、音が悪くなるため）。
+   WAV がない曲は、ACE Music が FLAC を返す。FLAC は、そのまま `tN.flac` で保存してよい（劣化のない音なので、変換しない）。
+   WAV も FLAC も取れない曲だけ、`tN.mp3` を使う。
 5. **来歴**: `assets-src/<genre>/songs.json` を作る（`song_id`、`model`、`generation_date`、`plan`、`prompt`。形式は
    `docs/stems-runbook.md` の「songs.json」）。
 6. **自動処理**: `python -m stems.auto --genre <genre>` を実行する（分離、候補、自動選択、ビルド、`READY.md`）。

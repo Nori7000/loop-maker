@@ -17,7 +17,7 @@ from .manifest import PARTS
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GENRES_FILE = Path(__file__).resolve().parents[1] / 'genres.json'
-SONG_EXTS = ('.mp3',)
+SONG_EXTS = ('.wav', '.flac', '.mp3')  # in order of preference: lossless input gives cleaner stems than MP3
 STEM_NAMES = ('drums', 'bass', 'other')
 MAX_PICKS = 3
 MIN_ACCEPTED = 2
@@ -46,11 +46,21 @@ def check_not_public(out, repo_root=REPO_ROOT):
         raise AutoError(f'refusing --out {out}: stems.auto never publishes. Build into assets-src/ and publish by hand after the gate (see docs/stems-runbook.md)')
 
 
+def song_path(genre_dir, tid):
+    """The file for song `tid`: wav, else flac, else mp3 (lossless first)."""
+    for ext in SONG_EXTS:
+        p = Path(genre_dir) / 'songs' / f'{tid}{ext}'
+        if p.exists():
+            return p
+    raise AutoError(f'no song file for {tid} in {Path(genre_dir) / "songs"}')
+
+
 def check_inputs(genre_dir):
     """Songs and complete provenance, checked before any separation work. Returns (song ids, songs.json data)."""
-    songs = sorted(p.stem for p in (genre_dir / 'songs').glob('*') if p.suffix.lower() in SONG_EXTS) if (genre_dir / 'songs').is_dir() else []
+    songs = sorted({p.stem for p in (genre_dir / 'songs').glob('*') if p.suffix.lower() in SONG_EXTS}) if (genre_dir / 'songs').is_dir() else []
     if not songs:
-        raise AutoError(f'no MP3s in {genre_dir / "songs"}: download the generated songs there as t1.mp3, t2.mp3, ...')
+        raise AutoError(f'no songs in {genre_dir / "songs"}: download the generated songs there as t1.wav, t2.wav, ... '
+                        '(wav, flac or mp3; lossless is better: use the format "wav", or the flac ACE Music returns when there is no wav)')
     sj = genre_dir / 'songs.json'
     if not sj.exists():
         raise AutoError(f'{sj} not found: record song_id, model, generation_date and plan for every song (see docs/stems-runbook.md)')
@@ -152,7 +162,7 @@ def run(genre, bpm, key, assets, out=None, repick=False, separator=real_separato
 
     stems = genre_dir / 'stems'
     for tid in songs:
-        ensure_stems(genre_dir / 'songs' / f'{tid}.mp3', stems / tid, separator)
+        ensure_stems(song_path(genre_dir, tid), stems / tid, separator)
 
     cand_dir = genre_dir / 'candidates'
     result = make_candidates(stems, cand_dir, bpm, key, songs=genre_dir / 'songs.json')
