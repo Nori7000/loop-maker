@@ -14,6 +14,22 @@ $env:PYTHONPATH = "tools/stems"                        # bash: export PYTHONPATH
 python -m pytest tools/stems/tests -q                  # or: npm run test:py
 ```
 
+## One command
+
+After the songs are generated (MCP) and the MP3s downloaded to `assets-src/hiphop/songs/` (`t1.mp3`, ...) with `assets-src/hiphop/songs.json`
+filled in (steps 1-3 below), everything else is one command:
+
+```
+python -m stems.auto --genre hiphop        # tempo / key come from tools/stems/genres.json; override with --bpm / --key
+```
+
+It checks the provenance fields first (stops with a per-track list before any separation), separates the songs that have no stems yet,
+cuts the candidates, writes `assets-src/hiphop/picks.json` automatically (up to 3 tracks each for drums, bass, keys and lead, spread over
+different tracks by the brightness of each loop; keys and lead never share a track; an existing `picks.json` is kept unless you pass
+`--repick`), builds into `assets-src/hiphop/out` and writes `assets-src/hiphop/READY.md` (counts, rejected songs with reasons, picks, loudness,
+warnings, and the `PREVIEW:` line to listen). Exit 2 with the reason on a provenance problem, fewer than 2 usable songs (generate more) or a
+`--out` under `public/` (auto never publishes). Style prompts per genre: `tools/stems/genres.json`. The manual steps below stay for reference.
+
 ## Steps (example: hiphop, 96 BPM = 6 bars, G minor)
 
 1. **Generate.** With ACE-Step v1.5 through `create_song` (instrumental, no vocals), 10-20 songs per genre. Put the target tempo and key in

@@ -1,0 +1,67 @@
+{
+  "hiphop": {
+    "bpm": 96,
+    "bars": 6,
+    "key": "Gm",
+    "styles": [
+      "boom bap hip hop, 96 bpm, G minor (Gm), instrumental, no vocals",
+      "dark trap, 96 bpm, G minor (Gm), instrumental, no vocals",
+      "dusty jazzy hip hop, 96 bpm, G minor (Gm), instrumental, no vocals",
+      "hard-hitting 90s east coast hip hop, 96 bpm, G minor (Gm), instrumental, no vocals",
+      "smooth chill hip hop, 96 bpm, G minor (Gm), instrumental, no vocals",
+      "melancholic cinematic hip hop, 96 bpm, G minor (Gm), instrumental, no vocals"
+    ]
+  },
+  "lofi": {
+    "bpm": 64,
+    "bars": 4,
+    "key": "Am",
+    "styles": [
+      "mellow lofi hip hop, 64 bpm, A minor (Am), instrumental, no vocals",
+      "rainy night lofi, 64 bpm, A minor (Am), instrumental, no vocals",
+      "warm jazzy lofi with vinyl crackle, 64 bpm, A minor (Am), instrumental, no vocals",
+      "dreamy sleepy lofi, 64 bpm, A minor (Am), instrumental, no vocals",
+      "nostalgic tape-saturated lofi, 64 bpm, A minor (Am), instrumental, no vocals",
+      "soft piano lofi, 64 bpm, A minor (Am), instrumental, no vocals"
+    ]
+  },
+  "pop": {
+    "bpm": 128,
+    "bars": 8,
+    "key": "C",
+    "styles": [
+      "bright upbeat pop, 128 bpm, C major (C), instrumental, no vocals",
+      "sunny feel-good pop, 128 bpm, C major (C), instrumental, no vocals",
+      "modern synth pop, 128 bpm, C major (C), instrumental, no vocals",
+      "dance pop with punchy drums, 128 bpm, C major (C), instrumental, no vocals",
+      "dreamy atmospheric pop, 128 bpm, C major (C), instrumental, no vocals",
+      "nostalgic 80s pop, 128 bpm, C major (C), instrumental, no vocals"
+    ]
+  },
+  "edm": {
+    "bpm": 128,
+    "bars": 8,
+    "key": "Am",
+    "styles": [
+      "festival big room EDM, 128 bpm, A minor (Am), instrumental, no vocals",
+      "deep driving house, 128 bpm, A minor (Am), instrumental, no vocals",
+      "melodic progressive EDM, 128 bpm, A minor (Am), instrumental, no vocals",
+      "energetic electro house, 128 bpm, A minor (Am), instrumental, no vocals",
+      "dark techno-leaning EDM, 128 bpm, A minor (Am), instrumental, no vocals",
+      "euphoric uplifting trance-style EDM, 128 bpm, A minor (Am), instrumental, no vocals"
+    ]
+  },
+  "citypop": {
+    "bpm": 96,
+    "bars": 6,
+    "key": "C",
+    "styles": [
+      "glossy 80s Japanese city pop, 96 bpm, C major (C), instrumental, no vocals",
+      "sunset drive city pop, 96 bpm, C major (C), instrumental, no vocals",
+      "funky city pop with slap bass, 96 bpm, C major (C), instrumental, no vocals",
+      "breezy summer city pop, 96 bpm, C major (C), instrumental, no vocals",
+      "late night urban city pop, 96 bpm, C major (C), instrumental, no vocals",
+      "sparkling fusion-style city pop, 96 bpm, C major (C), instrumental, no vocals"
+    ]
+  }
+}
