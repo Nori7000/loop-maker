@@ -1,2 +1,9 @@
 node_modules/
 .superpowers/
+
+# stems tool: source songs, separated stems and candidates stay local
+assets-src/
+__pycache__/
+*.pyc
+.pytest_cache/
+tools/stems/**/*.egg-info/

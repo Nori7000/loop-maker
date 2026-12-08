@@ -1,0 +1,4 @@
+# Heavy dependencies for the separation step only (run on the PC that has the GPU/CPU time).
+# Install after requirements.txt: pip install -r tools/stems/requirements-separate.txt
+torch
+demucs
