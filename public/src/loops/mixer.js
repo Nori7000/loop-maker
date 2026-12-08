@@ -7,7 +7,7 @@ const MASTER_GAIN = 0.7;
 const LOOP_SECONDS = 15;
 const FADE = 0.005; // seconds: crossfade at a switch hides clicks
 const START_DELAY = 0.05; // seconds between start() and the first sample
-const SWITCH_LEAD = 0.01; // a bar line closer than this is too late to schedule; take the next one
+const SWITCH_LEAD = 0.08; // a bar line closer than this is too late to schedule (Safari's clock is coarse); take the next one
 
 const emptyMix = () => Object.fromEntries(PARTS.map((p) => [p, null]));
 
@@ -52,6 +52,14 @@ export function createMixer(ctx, { destination } = {}) {
     return { variant, src, gain, part_, at: atSamples };
   }
 
+  // The same variant was chosen again before the bar line: undo the scheduled fade-out and stop.
+  function keep(v) {
+    v.gain.gain.cancelScheduledValues(0);
+    v.gain.gain.setValueAtTime(1, ctx.currentTime);
+    v.src.onended = null;
+    try { v.src.stop(ctx.currentTime + 1e9); } catch { /* already stopped */ } // a later stop() call replaces the earlier one
+  }
+
   function drop(v, whenSec) {
     if (!v.src) return;
     try { v.src.stop(whenSec); } catch { /* never started or already stopped */ }
@@ -82,7 +90,10 @@ export function createMixer(ctx, { destination } = {}) {
       const target = s.pending ? s.pending.variant : s.current?.variant ?? null;
       if (want === target) continue;
       if (s.pending) { drop(s.pending, 0); s.pending = null; } // never started audibly: superseded
-      if ((s.current?.variant ?? null) === want) continue; // switched back before the bar line
+      if ((s.current?.variant ?? null) === want) { // switched back before the bar line
+        if (s.retiring === s.current && s.current?.src) { keep(s.current); s.retiring = null; }
+        continue;
+      }
       if (s.current) {
         s.current.gain.gain.cancelScheduledValues(0);
         s.current.gain.gain.setValueAtTime(1, boundary / sr);

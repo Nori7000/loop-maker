@@ -323,3 +323,27 @@ test('renderMix of an empty mix, and with a missing variant, is exactly zero for
   assert.deepEqual(r.n, [15 * 44100, 0]);
   await page.close();
 });
+
+test('switching a part away and back inside one bar leaves it playing (d1 -> d2 -> d1, and d1 -> none -> d1)', async () => {
+  for (const [name, middle] of [['d2', `{ drums: 'd2', bass: 'b1', keys: null, lead: null }`], ['none', `{ drums: null, bass: 'b1', keys: null, lead: null }`]]) {
+    const { page, errors } = await newPage(switchFiles());
+    const r = await runSwitch(page, `
+      await sleep(300); await mixer.setMix(${middle});
+      await sleep(250); await mixer.setMix({ drums: 'd1', bass: 'b1', keys: null, lead: null });`);
+    assert.ok(Math.abs(r.before - 0.35) < 0.02, `${name}: before ${r.before}`);
+    assert.ok(Math.abs(r.after - 0.35) < 0.02, `${name}: after the bar line the drums level is ${r.after}, expected 0.35`);
+    assert.equal(r.switchAt, null, `${name}: nothing should change audibly`);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
+test('the mixer never schedules a switch closer than 60 ms to now (Safari clocks are coarse): a change just before a bar line waits for the next one', async () => {
+  const { page, errors } = await newPage(switchFiles());
+  // 1.875 s is the first bar line; ask for the change at ~1.83 s (45 ms before it): too late, so it must land on the 2nd bar line (3.75 s)
+  const r = await runSwitch(page, `await sleep(1830); await mixer.setMix({ drums: 'd2', bass: 'b1', keys: null, lead: null });`);
+  assert.ok(r.before > 0.3, `drums still d1 around the first bar line (${r.before})`);
+  assert.ok(r.switchAt === null || r.switchAt > 3.5, `the switch was heard at ${r.switchAt} s, expected the 2nd bar line (3.75 s) or later`);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
