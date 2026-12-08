@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loop format check</title>
+  <style>body{font:14px system-ui;margin:12px;background:#12131a;color:#eee}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:4px 6px;text-align:left}.bad{color:#f88}.ok{color:#8f8}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+  <h1>Loop file format check</h1>
+  <p>Tap the button, wait a few seconds, then send a screenshot of the table.</p>
+  <button id="run" style="font-size:18px;padding:10px 16px">Run</button>
+  <p id="device"></p>
+  <table id="results"><thead><tr><th>format</th><th>ok</th><th>length</th><th>offset</th><th>wrap error</th><th>error dB</th><th>verdict</th></tr></thead><tbody></tbody></table>
+  <script type="module">
+    const SR = 44100, N = 15 * SR;
+    const FILES = [
+      ['wav', 'loop.wav'], ['mp3', 'loop.mp3'], ['m4a', 'loop.m4a'], ['flac', 'loop.flac'],
+      ['ogg-opus', 'loop.opus.ogg'], ['webm-opus', 'loop.opus.webm'],
+    ];
+    function reference() { // same signal as tools/make-format-samples.mjs
+      const x = new Float32Array(N);
+      for (let i = 0; i < N; i++) x[i] = 0.25 * Math.sin((2 * Math.PI * 110 * i) / SR) + 0.1 * Math.sin((2 * Math.PI * 220 * i) / SR);
+      for (let k = 0; k < 16; k++) { const at = Math.round(k * 0.9375 * SR); for (let j = 0; j < 40; j++) x[(at + j) % N] += 0.6 * Math.exp(-j / 12); }
+      return x;
+    }
+    const ref = reference();
+    async function measure([id, file]) {
+      try {
+        const res = await fetch(`loop-format/${file}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const decoded = await new OfflineAudioContext(1, 1, SR).decodeAudioData(await res.arrayBuffer());
+        const d = decoded.getChannelData(0);
+        // offset = first sample of the first click (a click begins every beat; the first one is at sample 0 in the reference)
+        let offset = 0;
+        for (let i = 0; i < Math.min(d.length, 8000); i++) if (Math.abs(d[i]) > 0.5) { offset = i; break; }
+        const y = new Float32Array(N);
+        for (let i = 0; i < N; i++) y[i] = d[offset + i] ?? 0; // the loop as it would play if we skip `offset` samples
+        let err = 0, sig = 0;
+        for (let i = 0; i < N; i++) { const e = y[i] - ref[i]; err += e * e; sig += ref[i] * ref[i]; }
+        // the end must continue into the start exactly like the reference: compare the 20 samples either side of the loop point
+        let wrapError = 0;
+        for (let i = 0; i < 20; i++) { wrapError = Math.max(wrapError, Math.abs(y[i] - ref[i]), Math.abs(y[N - 1 - i] - ref[N - 1 - i])); }
+        const lengthOk = Math.abs(decoded.length - N) <= 1;
+        return { id, ok: true, length: decoded.length, expected: N, offset, wrapError: +wrapError.toFixed(4), errorDb: +(10 * Math.log10(err / sig + 1e-12)).toFixed(1),
+          verdict: offset <= 1 && lengthOk ? 'gapless' : `trim: skip ${offset} samples, length ${decoded.length - N >= 0 ? '+' : ''}${decoded.length - N}` };
+      } catch (e) { return { id, ok: false, error: String(e.message || e) }; }
+    }
+    async function run() {
+      document.getElementById('device').textContent = navigator.userAgent;
+      const rows = [];
+      for (const f of FILES) rows.push(await measure(f));
+      const tb = document.querySelector('#results tbody');
+      tb.innerHTML = rows.map((r) => `<tr data-id="${r.id}"><td>${r.id}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'yes' : 'NO: ' + r.error}</td><td>${r.length ?? ''}</td><td>${r.offset ?? ''}</td><td>${r.wrapError ?? ''}</td><td>${r.errorDb ?? ''}</td><td>${r.verdict ?? ''}</td></tr>`).join('');
+      window.__formatResults = rows;
+    }
+    document.getElementById('run').addEventListener('click', run);
+    if (new URLSearchParams(location.search).has('auto') || navigator.webdriver) run();
+  </script>
+</body>
+</html>
