@@ -173,3 +173,22 @@ def test_choose_picks_needs_two(tmp_path):
     c = _cands(tmp_path, ['t1'])
     with pytest.raises(auto.AutoError, match='not enough usable songs'):
         choose_picks(c, ['t1'])
+
+
+def test_stems_made_before_vocals_were_merged_are_separated_again(tmp_path):
+    """Old stems (no marker) have brass/sax pieces missing: auto must redo them, and keep new ones."""
+    from stems import auto, separate as sep
+    calls = []
+
+    def fake(song, out):
+        calls.append(song.name)
+        for n in sep.KEEP:
+            (out / f'{n}.wav').write_bytes(b'x')
+    target = tmp_path / 't1'
+    target.mkdir()
+    for n in sep.KEEP:
+        (target / f'{n}.wav').write_bytes(b'old')
+    assert auto.ensure_stems(tmp_path / 't1.mp3', target, fake) is True
+    assert calls == ['t1.mp3'], 'stale stems are redone'
+    assert auto.ensure_stems(tmp_path / 't1.mp3', target, fake) is False
+    assert calls == ['t1.mp3'], 'fresh stems are kept'

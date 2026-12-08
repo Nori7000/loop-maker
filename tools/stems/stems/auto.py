@@ -132,6 +132,18 @@ def write_ready(genre, genre_dir, out, bpm, key, songs, result, picks, manifest,
     return text
 
 
+def ensure_stems(song, target, separator):
+    """Separate `song` into `target` unless current stems are already there. Returns True when it separated."""
+    from .separate import mark_separated, stems_current
+    if stems_current(target):
+        return False
+    print(f'separating {Path(song).stem} ...', file=sys.stderr)
+    target.mkdir(parents=True, exist_ok=True)
+    separator(song, target)
+    mark_separated(target)
+    return True
+
+
 def run(genre, bpm, key, assets, out=None, repick=False, separator=real_separator, repo_root=REPO_ROOT):
     genre_dir = Path(assets) / genre
     out = Path(out) if out else genre_dir / 'out'
@@ -140,11 +152,7 @@ def run(genre, bpm, key, assets, out=None, repick=False, separator=real_separato
 
     stems = genre_dir / 'stems'
     for tid in songs:
-        target = stems / tid
-        if all((target / f'{n}.wav').exists() for n in STEM_NAMES):
-            continue
-        print(f'separating {tid} ...', file=sys.stderr)
-        separator(genre_dir / 'songs' / f'{tid}.mp3', target)
+        ensure_stems(genre_dir / 'songs' / f'{tid}.mp3', stems / tid, separator)
 
     cand_dir = genre_dir / 'candidates'
     result = make_candidates(stems, cand_dir, bpm, key, songs=genre_dir / 'songs.json')
